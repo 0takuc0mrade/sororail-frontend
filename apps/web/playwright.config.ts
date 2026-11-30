@@ -15,7 +15,28 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:3210",
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      testIgnore: "**/accessibility.spec.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "firefox",
+      testIgnore: "**/accessibility.spec.ts",
+      use: { ...devices["Desktop Firefox"] },
+    },
+    {
+      name: "webkit",
+      testIgnore: "**/accessibility.spec.ts",
+      use: { ...devices["Desktop Safari"] },
+    },
+    {
+      name: "accessibility",
+      testMatch: "**/accessibility.spec.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
   webServer: {
     command: "pnpm exec next start -p 3210",
     url: "http://127.0.0.1:3210",

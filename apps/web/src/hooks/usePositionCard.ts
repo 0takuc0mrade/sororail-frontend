@@ -1,13 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Position } from "@/lib/positions";
-import { NETWORK_PASSPHRASE, RPC_URL } from "@/lib/network";
-
-interface ClientOptions {
-  contractId: string;
-  rpcUrl: string;
-  networkPassphrase: string;
-  publicKey?: string;
-}
+import { RPC_URL } from "@/lib/network";
+import type { ContractClientOptions as ClientOptions } from "@/lib/rpc";
+import { useRpc } from "@/lib/rpc-provider";
 
 interface PositionClient {
   get(): Promise<unknown>;
@@ -17,36 +12,59 @@ export function usePositionCard<ClientType extends PositionClient>(
   ClientConstructor: new (opts: ClientOptions) => ClientType,
   position: Position,
   address: string | null,
-  onRefresh?: (client: ClientType) => Promise<void>,
+  onRefresh?: (client: ClientType, isCurrent: () => boolean) => Promise<void>,
 ) {
-  const [data, setData] = useState<Awaited<ReturnType<ClientType["get"]>> | null>(null);
+  type DataType = Awaited<ReturnType<ClientType["get"]>>;
+  const [data, setData] = useState<DataType | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  // When the data was last read from the chain, and whether a read is in flight (#426).
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const activeRequestIdRef = useRef(0);
 
+  const { clientOptions } = useRpc();
+  // Memoised by contract id, signer and network (the provider's RPC), so the
+  // client keeps its identity across re-renders and its caches and effects
+  // are not reset on every render (#442).
   const client = useMemo(
-    () =>
-      new ClientConstructor({
-        contractId: position.contractId,
-        rpcUrl: RPC_URL,
-        networkPassphrase: NETWORK_PASSPHRASE,
-        ...(address ? { publicKey: address } : {}),
-      }),
-    [position.contractId, address],
+    () => new ClientConstructor(clientOptions(position.contractId, address)),
+    [ClientConstructor, clientOptions, position.contractId, address],
   );
 
+  // Reads do not need a wallet (#446): without one the client simulates from
+  // the null account, so a viewer can see a position before connecting.
   const refresh = useCallback(async () => {
-    if (!address) return;
+    if (position.network && position.network !== RPC_URL) return;
+    const requestId = ++activeRequestIdRef.current;
+    const isCurrent = () => requestId === activeRequestIdRef.current;
+    setIsRefreshing(true);
     try {
-      setData(await client.get());
+      const result = (await client.get()) as DataType;
+      if (!isCurrent()) return;
+      setData(result);
       setLoadError(null);
-      if (onRefresh) await onRefresh(client);
+      setLastUpdatedAt(Date.now());
+      if (onRefresh) {
+        await onRefresh(client, isCurrent);
+      }
     } catch (error) {
+      if (!isCurrent()) return;
       setLoadError(error);
+    } finally {
+      if (isCurrent()) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
-  }, [client, address, onRefresh]);
+  }, [client, address, position.network, onRefresh]);
 
   useEffect(() => {
     void refresh();
+    return () => {
+      activeRequestIdRef.current += 1;
+    };
   }, [refresh]);
 
-  return { data, loadError, client, refresh };
+  return { data, loadError, client, refresh, isLoading, isRefreshing, lastUpdatedAt };
 }

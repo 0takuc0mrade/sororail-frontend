@@ -9,20 +9,12 @@
  * time axis.
  */
 
+import { formatDate, formatDateTime } from "@/lib/format";
+
 export interface ScheduleMark {
   /** Ledger timestamp, seconds. */
   at: bigint;
   label: string;
-}
-
-function formatDate(seconds: bigint): string {
-  const ms = Number(seconds % 1_000_000_000n) * 1000;
-  const date = new Date(ms);
-  return date.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 function percent(value: bigint, start: bigint, end: bigint): number {
@@ -48,20 +40,36 @@ export function Schedule({
   marks?: ScheduleMark[];
 }) {
   const elapsed = percent(now, start, end);
+  const sortedMarks = [...marks].sort((a, b) =>
+    a.at < b.at ? -1 : a.at > b.at ? 1 : 0,
+  );
 
   return (
     <div>
       <div className="schedule">
-        <div className="schedule__filled" style={{ width: `${elapsed}%` }} />
-        {marks.map((mark) => {
+        <div
+          className="schedule__filled"
+          style={{ width: `${elapsed}%` }}
+          role="progressbar"
+          aria-valuenow={elapsed}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Schedule progress"
+          aria-valuetext={`${elapsed}% through schedule`}
+        />
+        {sortedMarks.map((mark) => {
           const at = percent(mark.at, start, end);
           return (
             <div
               key={`${mark.label}-${mark.at}`}
               className="schedule__mark"
               style={{ left: `${at}%` }}
+              role="img"
+              aria-label={`${mark.label} marker at ${formatDate(mark.at)}`}
             >
-              <span className="schedule__mark-label">{mark.label}</span>
+              <span className="schedule__mark-label" aria-hidden="true">
+                {mark.label}
+              </span>
             </div>
           );
         })}
@@ -80,7 +88,7 @@ export function Schedule({
 /** A date and the time remaining to it, stated rather than implied. */
 export function WhenLabel({ at, now }: { at: bigint; now: bigint }) {
   const seconds = Number(at - now);
-  const absolute = new Date(Number(at) * 1000).toLocaleString();
+  const absolute = formatDateTime(at);
 
   if (seconds <= 0) return <span title={absolute}>{absolute}</span>;
 

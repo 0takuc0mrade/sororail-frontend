@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -39,6 +40,12 @@ interface WalletState {
    * network to switch to. Signing is refused until it clears.
    */
   networkError: string | null;
+  /**
+   * Set when Freighter's active account changed under a connected session (#430). The old signer is dropped at that
+   * moment, so nothing is ever signed by an account the user did not knowingly pick, and every per-account read
+   * (keyed by `address`) resets. `connect()` continues as the new account and clears it.
+   */
+  accountSwitch: { previous: string; current: string } | null;
   connect: () => Promise<void>;
   disconnect: () => void;
 }
@@ -65,6 +72,31 @@ async function networkErrorFor(signer: FreighterSigner): Promise<string | null> 
   }
 }
 
+/**
+ * Where an explicit Disconnect is remembered, so a reload or a new tab does
+ * not silently reconnect a user who chose to disconnect (#129).
+ */
+const DISCONNECTED_STORAGE_KEY = "sororail:wallet-disconnected";
+
+function readDisconnected(): boolean {
+  try {
+    return window.localStorage.getItem(DISCONNECTED_STORAGE_KEY) === "1";
+  } catch {
+    // Storage can be unavailable (private mode, blocked): fall back to
+    // in-memory behaviour rather than failing to render.
+    return false;
+  }
+}
+
+function writeDisconnected(value: boolean): void {
+  try {
+    if (value) window.localStorage.setItem(DISCONNECTED_STORAGE_KEY, "1");
+    else window.localStorage.removeItem(DISCONNECTED_STORAGE_KEY);
+  } catch {
+    /* Not persisted; the in-memory flag still applies for this page load. */
+  }
+}
+
 const WalletContext = createContext<WalletState | null>(null);
 
 export function WalletProvider({ children }: { children: ReactNode }) {
@@ -72,21 +104,41 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [networkError, setNetworkError] = useState<string | null>(null);
+  const [accountSwitch, setAccountSwitch] = useState<WalletState["accountSwitch"]>(null);
   /**
    * Set when the user explicitly disconnects, to stop the restore effect below
    * immediately reconnecting them. Without it, Disconnect would appear to do
    * nothing at all.
    */
-  const [disconnected, setDisconnected] = useState(false);
+  const [disconnected, setDisconnected] = useState(readDisconnected);
+  /**
+   * The handshake currently in progress, if any. `connect()` and the restore
+   * effect share it, so they can never run two `FreighterSigner.connect()`
+   * calls at once (#130).
+   */
+  const inFlightConnect = useRef<Promise<FreighterSigner> | null>(null);
+
+  const connectSigner = useCallback((): Promise<FreighterSigner> => {
+    if (!inFlightConnect.current) {
+      inFlightConnect.current = (async () => {
+        const { FreighterSigner } = await import("@sororail/sdk");
+        return FreighterSigner.connect();
+      })().finally(() => {
+        inFlightConnect.current = null;
+      });
+    }
+    return inFlightConnect.current;
+  }, []);
 
   const connect = useCallback(async () => {
     setConnecting(true);
     setError(null);
+    writeDisconnected(false);
     setDisconnected(false);
     try {
-      const { FreighterSigner } = await import("@sororail/sdk");
-      const connected = await FreighterSigner.connect();
+      const connected = await connectSigner();
       setSigner(connected);
+      setAccountSwitch(null);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -96,7 +148,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     } finally {
       setConnecting(false);
     }
-  }, []);
+  }, [connectSigner]);
 
   /**
    * Restores the session on load.
@@ -115,9 +167,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     void (async () => {
       try {
-        const { FreighterSigner, SigningError } = await import("@sororail/sdk");
+        const { SigningError } = await import("@sororail/sdk");
         try {
-          const restored = await FreighterSigner.connect();
+          const restored = await connectSigner();
           if (!cancelled) setSigner(restored);
         } catch (cause) {
           // Missing, locked, or not-yet-authorised wallets are normal while
@@ -140,7 +192,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [disconnected]);
+  }, [disconnected, connectSigner]);
 
   /**
    * Follows account and network switches made inside the extension.
@@ -148,8 +200,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
    * `FreighterSigner` resolves its address once, at connect. Without this, a
    * switch in Freighter left `address` — and every role check derived from it
    * — on the old account until a manual disconnect and reconnect. When the
-   * active account changes, the signer is replaced by a fresh one for the new
-   * account; when the network stops matching, `networkError` says so.
+   * active account changes, the signer is dropped and `accountSwitch` records
+   * the change, so the user sees a notice and reconnects as the new account
+   * with one click instead of signing with an address they did not expect
+   * (#430); when the network stops matching, `networkError` says so.
    */
   useEffect(() => {
     if (!signer) {
@@ -166,10 +220,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         ]);
         if (cancelled) return;
         setNetworkError(mismatch);
-        if (active !== signer.publicKey) {
-          const { FreighterSigner } = await import("@sororail/sdk");
-          const switched = await FreighterSigner.connect();
-          if (!cancelled) setSigner(switched);
+        if (active && active !== signer.publicKey) {
+          setAccountSwitch({ previous: signer.publicKey, current: active });
+          setSigner(null);
         }
       } catch {
         /* Locked or revoked mid-session. Signing will say so; keep state. */
@@ -194,6 +247,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     // until the user revokes it there, which is the extension's call to make.
     setSigner(null);
     setError(null);
+    setAccountSwitch(null);
+    writeDisconnected(true);
     setDisconnected(true);
   }, []);
 
@@ -204,10 +259,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       connecting,
       error,
       networkError,
+      accountSwitch,
       connect,
       disconnect,
     }),
-    [signer, connecting, error, networkError, connect, disconnect],
+    [signer, connecting, error, networkError, accountSwitch, connect, disconnect],
   );
 
   return (

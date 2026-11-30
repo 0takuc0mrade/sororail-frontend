@@ -7,10 +7,11 @@ import {
   SigningError,
   ValidationError,
 } from "@sororail/sdk";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { explorerTx } from "@/lib/network";
 import { recoveryFor } from "@/lib/recovery";
+import { reportError } from "@/lib/reportError";
 
 /**
  * Errors say what happened and what to do about it.
@@ -22,7 +23,19 @@ import { recoveryFor } from "@/lib/recovery";
  * output.
  */
 
-export function ErrorNotice({ error }: { error: unknown }) {
+export function ErrorNotice({
+  error,
+  onRetry,
+}: {
+  error: unknown;
+  onRetry?: () => void | Promise<void>;
+}) {
+  // Every failed load and action in the app is shown here, so this is the one
+  // place that reports them (#433). Once per distinct error, not per render.
+  useEffect(() => {
+    if (error) reportError(error, { source: "ErrorNotice" });
+  }, [error]);
+
   if (!error) return null;
 
   const recovery = recoveryFor(error);
@@ -60,6 +73,13 @@ export function ErrorNotice({ error }: { error: unknown }) {
           <summary>Technical details</summary>
           <div>{details}</div>
         </details>
+      ) : null}
+      {onRetry ? (
+        <div>
+          <button type="button" onClick={() => void onRetry()}>
+            Retry
+          </button>
+        </div>
       ) : null}
     </div>
   );
@@ -99,7 +119,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="empty">
+    <div className="empty" role="status">
       <div className="empty__title">{title}</div>
       <div className="small empty__description">
         {children}

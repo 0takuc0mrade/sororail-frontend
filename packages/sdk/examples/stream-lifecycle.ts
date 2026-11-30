@@ -28,6 +28,7 @@ import {
 } from "../src/index.js";
 import { NETWORK, RPC_URL, TOKEN as NATIVE_TOKEN, required } from "./_shared.js";
 
+import { check, checkEqual } from "./support.js";
 async function main(): Promise<void> {
   const signer = new KeypairSigner(required("SOROBAN_SECRET_KEY"));
   const contractId = required("STREAM_CONTRACT_ID");

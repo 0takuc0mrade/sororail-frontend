@@ -19,7 +19,11 @@
 
   --text: #1c1a17;
   --text-muted: #6b6559;
-  --text-faint: #948d80;
+  /*
+   * Faint still has to be readable: at least 4.5:1 (WCAG AA) against --bg,
+   * --surface and --surface-sunken, in both themes.
+   */
+  --text-faint: #736d62;
 
   --accent: #1f5f4b;
   --accent-hover: #17493a;
@@ -38,6 +42,10 @@
   --radius: 6px;
   --radius-lg: 10px;
 
+  /* One focus ring for every interactive element (#406). */
+  --focus-ring: 2px solid var(--accent);
+  --focus-ring-offset: 2px;
+
   --space-xs: 0.25rem;
   --space-sm: 0.35rem;
   --space-md: 0.5rem;
@@ -53,8 +61,10 @@
     monospace;
 }
 
+/* Dark palette — applied by prefers-color-scheme OR by the manual toggle
+   (data-theme="dark" on <html>, set by ThemeToggle and the anti-FOUC script). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #171614;
     --surface: #1f1e1b;
     --surface-sunken: #14130f;
@@ -63,7 +73,7 @@
 
     --text: #f0ede7;
     --text-muted: #a7a196;
-    --text-faint: #7c766b;
+    --text-faint: #8e887c;
 
     --accent: #5db895;
     --accent-hover: #7ccbab;
@@ -78,6 +88,38 @@
     --danger: #e08b76;
     --danger-wash: #2e1a15;
   }
+}
+
+/* Manual dark override — wins even when prefers-color-scheme is light. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #171614;
+  --surface: #1f1e1b;
+  --surface-sunken: #14130f;
+  --border: #33312c;
+  --border-strong: #4a473f;
+
+  --text: #f0ede7;
+  --text-muted: #a7a196;
+  --text-faint: #8e887c;
+
+  --accent: #5db895;
+  --accent-hover: #7ccbab;
+  --accent-contrast: #10201a;
+  --accent-wash: #1b2f28;
+
+  --incoming: #5db895;
+  --outgoing: #e08b76;
+
+  --warning: #d6b45f;
+  --warning-wash: #2b2513;
+  --danger: #e08b76;
+  --danger-wash: #2e1a15;
+}
+
+/* Manual light override — wins even when prefers-color-scheme is dark. */
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 * {
@@ -157,6 +199,14 @@ h3 {
 
 .row--end {
   justify-content: flex-end;
+}
+
+/* A fieldset used only to disable a row of actions at once (#446). */
+.action-row {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
 }
 
 .m-0 {
@@ -261,6 +311,19 @@ h3 {
   word-break: break-all;
 }
 
+.addr--button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.addr__confirmation {
+  font-family: var(--font-body);
+  margin-left: 0.5rem;
+}
+
 /* ---------------------------------------------------------------- text */
 
 .label {
@@ -315,9 +378,14 @@ h3 {
   width: 35%;
 }
 
+/* #407 — no shimmer, progress or hover motion when the user asks for less. */
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-line {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -346,6 +414,39 @@ h3 {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  width: auto;
+  height: auto;
+  padding: 0.5rem 0.9rem;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  z-index: 100;
+  font-weight: 500;
+  text-decoration: none;
 }
 
 @keyframes skeleton-shimmer {
@@ -385,9 +486,11 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
-a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+a:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .button--primary {
@@ -681,6 +784,33 @@ td.numeric {
   margin-left: auto;
 }
 
+.nav__menu {
+  display: contents;
+}
+
+.nav__toggle {
+  display: none;
+}
+
+/* #405 — the link row overflows on narrow screens, so it collapses. */
+@media (max-width: 40rem) {
+  .nav__toggle {
+    display: inline-block;
+  }
+
+  .nav__menu {
+    display: none;
+    order: 1;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .nav__menu--open {
+    display: flex;
+  }
+}
+
 /* --------------------------------------------------------------- schedule */
 
 /*
@@ -728,4 +858,49 @@ td.numeric {
   color: var(--text-faint);
   margin-top: 0.25rem;
   font-family: var(--font-mono);
+}
+
+/* ── Escrow countdown (#416) ─────────────────────────────────────── */
+
+.escrow-countdown {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.escrow-countdown__unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 2.25rem;
+}
+
+.escrow-countdown__digit {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  color: var(--text);
+}
+
+.escrow-countdown__label {
+  font-size: 0.625rem;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.escrow-countdown__sep {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  align-self: flex-start;
+  padding-top: 0.1rem;
+}
+
+.escrow-countdown--expired {
+  gap: 0;
 }

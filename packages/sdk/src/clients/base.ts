@@ -1,4 +1,5 @@
 import {
+  Account,
   BASE_FEE,
   Contract,
   TransactionBuilder,
@@ -11,6 +12,9 @@ import {
 import { NetworkError, ValidationError, decodeError } from "../errors/index.js";
 import type { Signer } from "../signers/index.js";
 import { isValidAccountId, isValidContractId } from "../utils/validation.js";
+
+/** The all-zero account. Valid as a simulation source; never a signer (#446). */
+const READ_ONLY_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
 /** Connection and contract details every client needs. */
 export interface ClientOptions {
@@ -35,6 +39,16 @@ export interface ClientOptions {
   fee?: string;
   /** Transaction validity window in seconds. Defaults to 30. */
   timeoutSeconds?: number;
+  /**
+   * Maximum number of poll attempts when waiting for transaction confirmation.
+   * Defaults to 30.
+   */
+  pollAttempts?: number;
+  /**
+   * Interval in milliseconds between poll attempts for transaction confirmation.
+   * Defaults to 1000.
+   */
+  pollIntervalMs?: number;
   /**
    * Allow plain HTTP connections. Only for a local quickstart node.
    *
@@ -69,6 +83,19 @@ export interface SentCall<T> {
 }
 
 /**
+ * The resource footprint from a simulation, useful for showing estimated
+ * network fees before signing.
+ */
+export interface SimulatedResources {
+  /** The simulated resource fee in stroops. */
+  resourceFee: bigint;
+  /** The minimum resource fee required. */
+  minResourceFee: bigint;
+  /** The storage footprint, if present. */
+  footprint?: xdr.LedgerFootprint;
+}
+
+/**
  * A built, unsent contract call.
  *
  * The stages are deliberately separate — build, simulate, sign, send, confirm
@@ -82,7 +109,9 @@ export class PreparedCall<T> {
   readonly #parse: (value: unknown) => T;
   readonly #networkPassphrase: string;
   readonly #retryConfig: { attempts: number; baseDelayMs: number };
-  readonly #signal?: AbortSignal;
+  readonly #signal: AbortSignal | undefined;
+  readonly #pollAttempts: number;
+  readonly #pollIntervalMs: number;
 
   constructor(args: {
     server: rpc.Server;
@@ -90,7 +119,9 @@ export class PreparedCall<T> {
     parse: (value: unknown) => T;
     networkPassphrase: string;
     retryConfig: { attempts: number; baseDelayMs: number };
-    signal?: AbortSignal;
+    signal?: AbortSignal | undefined;
+    pollAttempts?: number;
+    pollIntervalMs?: number;
   }) {
     this.#server = args.server;
     this.#built = args.built;
@@ -98,6 +129,8 @@ export class PreparedCall<T> {
     this.#networkPassphrase = args.networkPassphrase;
     this.#retryConfig = args.retryConfig;
     this.#signal = args.signal;
+    this.#pollAttempts = args.pollAttempts ?? 30;
+    this.#pollIntervalMs = args.pollIntervalMs ?? 1000;
   }
 
   /** The unsigned transaction, as base64 XDR. */
@@ -105,13 +138,15 @@ export class PreparedCall<T> {
     return this.#built.toXDR();
   }
 
-  async #retryOnTransient<T>(
-    operation: () => Promise<T>,
+  async #retryOnTransient<R>(
+    operation: () => Promise<R>,
     isRetryable: (error: unknown) => boolean,
-  ): Promise<T> {
+    signal?: AbortSignal,
+  ): Promise<R> {
+    const activeSignal = signal ?? this.#signal;
     let lastError: unknown;
     for (let attempt = 0; attempt < this.#retryConfig.attempts; attempt++) {
-      if (this.#signal?.aborted) {
+      if (activeSignal?.aborted) {
         throw new NetworkError("Operation aborted by signal.");
       }
 
@@ -119,7 +154,7 @@ export class PreparedCall<T> {
         return await operation();
       } catch (error) {
         lastError = error;
-        if (!isRetryable(error) || attempt === this.#retryConfig.attempts - 1) {
+        if (activeSignal?.aborted || !isRetryable(error) || attempt === this.#retryConfig.attempts - 1) {
           throw error;
         }
 
@@ -154,24 +189,31 @@ export class PreparedCall<T> {
    * previewed: a simulation that fails tells you the write would fail, before
    * a signature is requested and before any fee is spent.
    */
-  async simulate(): Promise<T> {
+  async simulate(options?: { signal?: AbortSignal }): Promise<T> {
+    const signal = options?.signal ?? this.#signal;
     return this.#retryOnTransient(
       async () => {
         let response: rpc.Api.SimulateTransactionResponse;
         try {
           response = await this.#server.simulateTransaction(this.#built);
         } catch (cause) {
+          if (signal?.aborted) {
+            throw new NetworkError("Simulation was cancelled.", { cause });
+          }
           throw new NetworkError("Could not reach the network to simulate this call.", {
             cause,
           });
         }
 
         if (rpc.Api.isSimulationError(response)) {
-          throw decodeError(response.error);
+          // Decode from the error string, but keep the whole response (events,
+          // ledger) as the cause for diagnosis.
+          throw decodeError(response.error, { cause: response });
         }
         if (!rpc.Api.isSimulationSuccess(response)) {
           throw new NetworkError(
             "The simulation did not complete. The network may be restoring archived state.",
+            { cause: response },
           );
         }
 
@@ -179,7 +221,52 @@ export class PreparedCall<T> {
         return this.#parse(retval === undefined ? undefined : scValToNative(retval));
       },
       (error) => this.#isTransientError(error),
+      signal,
     );
+  }
+
+  /**
+   * Simulates and returns the full resource footprint alongside the decoded
+   * return value. Useful for showing "estimated network fee" in a
+   * confirmation dialog before asking the user to sign.
+   */
+  async simulateWithResources(options?: { signal?: AbortSignal }): Promise<{
+    result: T;
+    resources: SimulatedResources;
+  }> {
+    let response: rpc.Api.SimulateTransactionResponse;
+    try {
+      response = await this.#server.simulateTransaction(this.#built);
+    } catch (cause) {
+      if (options?.signal?.aborted) {
+        throw new NetworkError("Simulation was cancelled.", { cause });
+      }
+      throw new NetworkError("Could not reach the network to simulate this call.", {
+        cause,
+      });
+    }
+
+    if (rpc.Api.isSimulationError(response)) {
+      // Decode from the error string, but keep the whole response (events,
+      // ledger) as the cause for diagnosis.
+      throw decodeError(response.error, { cause: response });
+    }
+    if (!rpc.Api.isSimulationSuccess(response)) {
+      throw new NetworkError(
+        "The simulation did not complete. The network may be restoring archived state.",
+        { cause: response },
+      );
+    }
+
+    const retval = response.result?.retval;
+    const result = this.#parse(retval === undefined ? undefined : scValToNative(retval));
+
+    const resources: SimulatedResources = {
+      resourceFee: BigInt(response.minResourceFee ?? "0"),
+      minResourceFee: BigInt(response.minResourceFee ?? "0"),
+    };
+
+    return { result, resources };
   }
 
   /**
@@ -188,7 +275,10 @@ export class PreparedCall<T> {
    * The simulation runs first so that a doomed transaction is rejected before
    * the user is prompted.
    */
-  async signAndSend(signer: Signer): Promise<SentCall<T>> {
+  async signAndSend(
+    signer: Signer,
+    options?: { signal?: AbortSignal },
+  ): Promise<SentCall<T>> {
     let assembled: Transaction;
     try {
       assembled = await this.#server.prepareTransaction(this.#built);
@@ -208,25 +298,36 @@ export class PreparedCall<T> {
     try {
       sent = await this.#server.sendTransaction(signed);
     } catch (cause) {
+      if (options?.signal?.aborted) {
+        throw new NetworkError("Transaction submission was cancelled.", { cause });
+      }
       throw new NetworkError("Could not submit the transaction.", { cause });
     }
     if (sent.status === "ERROR") {
-      throw decodeError(sent.errorResult ?? "The network rejected the transaction.");
+      throw decodeError(sent.errorResult ?? "The network rejected the transaction.", {
+        cause: sent,
+      });
     }
 
-    const confirmed = await this.#confirm(sent.hash);
+    const confirmed = await this.#confirm(sent.hash, options?.signal);
     return { hash: sent.hash, result: confirmed };
   }
 
   /** Polls until the transaction is in a ledger, then decodes its result. */
-  async #confirm(hash: string): Promise<T> {
+  async #confirm(hash: string, signal?: AbortSignal): Promise<T> {
     let response: rpc.Api.GetTransactionResponse;
     try {
       response = await this.#server.pollTransaction(hash, {
-        attempts: 30,
-        sleepStrategy: () => 1000,
+        attempts: this.#pollAttempts,
+        sleepStrategy: () => this.#pollIntervalMs,
       });
     } catch (cause) {
+      if (signal?.aborted) {
+        throw new NetworkError(
+          `The transaction was submitted (${hash}) but confirmation was cancelled. It may still have succeeded — check the hash before retrying.`,
+          { cause },
+        );
+      }
       throw new NetworkError(
         `The transaction was submitted (${hash}) but its result could not be read back. It may still have succeeded — check the hash before retrying.`,
         { cause },
@@ -240,11 +341,13 @@ export class PreparedCall<T> {
     if (response.status === "NOT_FOUND") {
       throw new NetworkError(
         `The transaction (${hash}) was not visible on the network in time. It may still land — check the hash before retrying.`,
+        { cause: response },
       );
     }
     throw decodeError(
       (response as { resultXdr?: unknown }).resultXdr ??
         `Transaction ${hash} failed.`,
+      { cause: response },
     );
   }
 }
@@ -254,6 +357,9 @@ export abstract class BaseClient {
   protected readonly server: rpc.Server;
   protected readonly contract: Contract;
   protected readonly options: ClientOptions;
+  #accountCache: Map<string, { account: Account; fetchedAt: number }> = new Map();
+  /** Accounts are cached for 5 seconds to amortise batch prepare calls. */
+  static readonly ACCOUNT_CACHE_TTL_MS = 5_000;
 
   constructor(options: ClientOptions) {
     if (!isValidContractId(options.contractId)) {
@@ -278,23 +384,23 @@ export abstract class BaseClient {
     return this.options.contractId;
   }
 
-  /** Builds a call without simulating or sending it. */
-  protected async prepare<T>(
-    method: string,
-    args: xdr.ScVal[],
-    parse: (value: unknown) => T,
-    signal?: AbortSignal,
-  ): Promise<PreparedCall<T>> {
-    const { publicKey, networkPassphrase } = this.options;
-    if (!publicKey) {
-      throw new ValidationError(
-        "This client has no publicKey, so it cannot build a transaction. Pass one when constructing the client — the signer's address is the usual choice.",
-      );
+  /**
+   * Clears the account sequence number cache. Call after a failed transaction
+   * submission to avoid reusing a stale sequence number.
+   */
+  clearAccountCache(): void {
+    this.#accountCache.clear();
+  }
+
+  async #getAccount(publicKey: string): Promise<Account> {
+    const cached = this.#accountCache.get(publicKey);
+    if (cached && Date.now() - cached.fetchedAt < BaseClient.ACCOUNT_CACHE_TTL_MS) {
+      return cached.account;
     }
 
-    let source;
+    let account: Account;
     try {
-      source = await this.server.getAccount(publicKey);
+      account = await this.server.getAccount(publicKey);
     } catch (cause) {
       throw new NetworkError(
         `Could not load account ${publicKey}. On testnet an account must be funded by friendbot before it can be used.`,
@@ -302,6 +408,35 @@ export abstract class BaseClient {
       );
     }
 
+    this.#accountCache.set(publicKey, { account, fetchedAt: Date.now() });
+    return account;
+  }
+
+  /** Builds a call without simulating or sending it. */
+  protected async prepare<T>(
+    method: string,
+    args: xdr.ScVal[],
+    parse: (value: unknown) => T,
+    signal?: AbortSignal,
+  ): Promise<PreparedCall<T>> {
+    const { publicKey } = this.options;
+    if (!publicKey) {
+      throw new ValidationError(
+        "This client has no publicKey, so it cannot build a transaction. Pass one when constructing the client — the signer's address is the usual choice.",
+      );
+    }
+
+    return this.#assemble(method, args, parse, await this.#getAccount(publicKey), signal);
+  }
+
+  #assemble<T>(
+    method: string,
+    args: xdr.ScVal[],
+    parse: (value: unknown) => T,
+    source: Account,
+    signal?: AbortSignal,
+  ): PreparedCall<T> {
+    const { networkPassphrase } = this.options;
     const built = new TransactionBuilder(source, {
       fee: this.options.fee ?? BASE_FEE,
       networkPassphrase,
@@ -321,18 +456,30 @@ export abstract class BaseClient {
       parse,
       networkPassphrase,
       retryConfig,
-      signal,
+      ...(signal !== undefined ? { signal } : {}),
+      ...(this.options.pollAttempts !== undefined ? { pollAttempts: this.options.pollAttempts } : {}),
+      ...(this.options.pollIntervalMs !== undefined ? { pollIntervalMs: this.options.pollIntervalMs } : {}),
     });
   }
 
-  /** Builds a call and simulates it immediately. For read-only methods. */
+  /**
+   * Builds a call and simulates it immediately. For read-only methods.
+   *
+   * Without a `publicKey` the call is simulated from the null account
+   * (`GAAA…WHF`, sequence 0), as stellar-sdk's own contract client does:
+   * simulation never checks the source or its sequence, so a viewer with no
+   * wallet can still read a position. Nothing built this way can be signed
+   * or sent, and writes still require a `publicKey`.
+   */
   protected async read<T>(
     method: string,
     args: xdr.ScVal[],
     parse: (value: unknown) => T,
     signal?: AbortSignal,
   ): Promise<T> {
-    const call = await this.prepare(method, args, parse, signal);
-    return call.simulate();
+    const call = this.options.publicKey
+      ? await this.prepare(method, args, parse, signal)
+      : this.#assemble(method, args, parse, new Account(READ_ONLY_SOURCE, "0"), signal);
+    return call.simulate(signal ? { signal } : undefined);
   }
 }

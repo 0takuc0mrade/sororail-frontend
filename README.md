@@ -20,16 +20,20 @@ frontend/
 │   └── sdk/          @sororail/sdk — typed client        ✅ built
 └── apps/
     ├── web/          Next.js reference application       ✅ built
-    └── docs/         Astro Starlight documentation site  ⬜ not started
+    └── docs/         Astro Starlight documentation site  🚧 scaffolded
 ```
 
 ## Status
 
 | Piece | State |
 |---|---|
-| `packages/sdk` | Clients for all five contracts, typed error decoding, Freighter + keypair signers, amount helpers. 28 unit tests, 5 runnable examples, typechecks against `@stellar/stellar-sdk` 17.0.1. |
+| `packages/sdk` | Clients for all five contracts, typed error decoding, Freighter + keypair signers, amount helpers. unit tests in [`packages/sdk/test`](packages/sdk/test), 5 runnable examples, typechecks against `@stellar/stellar-sdk` 17.0.1. |
 | `apps/web` | Overview, payroll, streams, vesting and escrow screens. Builds and serves; typechecks. Wallet-connected flows have not been click-tested against a real wallet. |
-| `apps/docs` | Not started. |
+| `apps/docs` | Starlight site scaffolded: a landing page, Getting started (with the stream example included from `packages/sdk/examples`), and the amounts / decimals-trap concepts page. Reference, per-primitive concepts, TTL and security pages are not written yet. |
+
+> **Maintenance:** test counts are not written in this README, because they
+> go stale. Run `pnpm test` for the current numbers. When you change a status
+> row, check it against the test output and against the state of the code.
 
 **Verified end-to-end against live testnet.** `examples/stream-lifecycle.ts`
 created and withdrew from a real stream on 2026-09-07 — transactions
@@ -59,16 +63,39 @@ pnpm --filter @sororail/web dev
 Then open http://localhost:3000. You will need
 [Freighter](https://freighter.app) and a funded testnet account.
 
-The app is configured through environment variables, all optional:
+The app is configured through environment variables, all optional. Copy
+[`apps/web/.env.example`](apps/web/.env.example) to `apps/web/.env.local` and
+uncomment what you need:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `NEXT_PUBLIC_RPC_URL` | `https://soroban-testnet.stellar.org` | Soroban RPC endpoint. |
+| `NEXT_PUBLIC_RPC_URL` | `https://soroban-testnet.stellar.org` | Soroban RPC endpoint. Must serve testnet. |
+| `NEXT_PUBLIC_TOKEN_ID` | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` (native XLM on testnet) | Token the payroll screen pays out in. |
+| `NEXT_PUBLIC_BATCH_PAYOUT_ID` | `CDKJ56S7K7QC4LG6SFF2OGDTG6N4QBCJOVRWHY7MKCWD5JPQ6MDAHRAM` | The shared `batch_payout` deployment used by the payroll and overview screens. |
 | `NEXT_PUBLIC_EXPLORER_URL` | derived from the RPC URL | Block explorer base for transaction and contract links, e.g. `https://stellar.expert/explorer/testnet`. |
+
+The defaults work against the public testnet as-is. Override them when:
+
+- **You use a different RPC provider**, or a local node running in testnet
+  mode. It still has to serve testnet: the network passphrase is fixed to
+  testnet, and the app checks the RPC's network at startup and refuses to run
+  if it does not match.
+- **Testnet has been reset, or you deployed your own `batch_payout`.** The
+  default address comes from the contracts repo's
+  [DEPLOYMENTS.md](https://github.com/Sororail/sororail-contracts/blob/main/DEPLOYMENTS.md);
+  after a reset it no longer exists, so point `NEXT_PUBLIC_BATCH_PAYOUT_ID` at
+  a fresh deployment.
+- **You want payroll in a token other than native XLM.** Set
+  `NEXT_PUBLIC_TOKEN_ID` to that token's contract address.
 
 Without `NEXT_PUBLIC_EXPLORER_URL`, an RPC on a testnet host links to the
 testnet explorer; any other RPC (a local quickstart node, futurenet) gets no
 explorer links rather than links that 404.
+
+To see the SDK working against a real network, run the five live-testnet
+examples (`stream-lifecycle.ts`, `vesting-lifecycle.ts`, `escrow-lifecycle.ts`,
+`recurring-subscription.ts`, `batch-payout.ts`). Setup and run instructions are
+in [`packages/sdk/examples/README.md`](packages/sdk/examples/README.md).
 
 ## Development
 
@@ -78,9 +105,10 @@ pnpm test          # all packages
 pnpm typecheck
 pnpm build
 pnpm changeset     # describe a change for the next release
+pnpm --filter @sororail/docs dev   # the documentation site
 ```
 
-Node ≥20. pnpm 10.
+Node ≥20. pnpm 10. The docs site needs Node ≥22.12.
 
 Runnable examples live in [`packages/sdk/examples`](packages/sdk/examples) —
 they run against a real network and assert what they demonstrate, so they are
@@ -161,6 +189,72 @@ code rather than a failed call. The reference app's
 [`recovery.ts`](apps/web/src/lib/recovery.ts) show one way to turn these into
 UI: the message says what happened, the recovery text says what to do next.
 
+### Choosing a signer
+
+Every call that changes state is signed by a `Signer`, and the SDK ships two.
+Pick by where your code runs and who holds the key:
+
+| | `KeypairSigner` | `FreighterSigner` |
+|---|---|---|
+| Runs in | Node: scripts, tests, CI, a backend with a key it already controls | A browser with the [Freighter](https://freighter.app) extension installed |
+| Who holds the key | Your process, in memory | The user, inside the extension; your code never sees it |
+| Create it with | `new KeypairSigner(secretKey)` | `await FreighterSigner.connect()` |
+| Account and network | Fixed by the key; the network comes from the client config | Re-checked before every signature. A switched account throws `SigningError`, a different network `NetworkMismatchError` |
+| Never | Ship it to a browser. The secret would sit in page memory, where any script on the origin can read it | Use it outside a browser. There is no extension to ask |
+
+The client code is the same either way; only the signer changes.
+
+**A script or server** signs with a key from its own environment:
+
+```ts
+import { KeypairSigner, StreamClient } from "@sororail/sdk";
+import { Networks } from "@stellar/stellar-sdk";
+
+// Read the secret from the environment, never from source control.
+const signer = new KeypairSigner(process.env.SOROBAN_SECRET_KEY!);
+const stream = new StreamClient({
+  contractId: process.env.STREAM_CONTRACT_ID!,
+  rpcUrl: "https://soroban-testnet.stellar.org",
+  networkPassphrase: Networks.TESTNET,
+  publicKey: signer.publicKey,
+});
+
+const call = await stream.withdraw();
+const { hash } = await call.signAndSend(signer);
+```
+
+**A browser app** asks the user's wallet to sign:
+
+```ts
+import { FreighterSigner, StreamClient } from "@sororail/sdk";
+import { Networks } from "@stellar/stellar-sdk";
+
+// Resolves the account selected in Freighter. Throws SigningError if the
+// extension is missing, locked or not connected.
+const signer = await FreighterSigner.connect();
+const stream = new StreamClient({
+  contractId,
+  rpcUrl: "https://soroban-testnet.stellar.org",
+  networkPassphrase: Networks.TESTNET,
+  publicKey: signer.publicKey,
+});
+
+const call = await stream.withdraw();
+// Freighter shows the user the transaction and asks them to approve it.
+const { hash } = await call.signAndSend(signer);
+```
+
+`connect()` reads `globalThis.freighterApi` by default; if you use the
+`@stellar/freighter-api` package, pass its API to `connect()` instead. The
+signer keeps the account it connected as, so call `connect()` again when the
+user switches accounts. The reference app's
+[`wallet.tsx`](apps/web/src/lib/wallet.tsx) does this, along with restoring a
+session on reload and surfacing a wrong network.
+
+Anything else (a hardware wallet, an HSM, another browser wallet) can implement
+`Signer` directly: a `publicKey` and a `signTransaction(xdr, { networkPassphrase })`
+that returns the signed envelope.
+
 ### Design rules
 
 **Signing is injected, never performed here.** The SDK builds and submits
@@ -203,7 +297,8 @@ nobody is paid.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). For how the packages, wallet and
+contracts interact, read [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## License
 

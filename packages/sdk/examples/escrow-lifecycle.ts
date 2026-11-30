@@ -13,6 +13,7 @@
 import { ContractError, EscrowClient, KeypairSigner, fromStroops } from "../src/index.js";
 import { NETWORK, RPC_URL, TOKEN, required } from "./_shared.js";
 
+import { TokenClient, checkEqual } from "./support.js";
 async function main(): Promise<void> {
   const signer = new KeypairSigner(required("SOROBAN_SECRET_KEY"));
   const escrow = new EscrowClient({
@@ -70,7 +71,7 @@ async function main(): Promise<void> {
 
   // The depositor releases to the beneficiary. The beneficiary cannot do this
   // themselves -- that is the point of an escrow.
-  const release = await escrow.release(signer.publicKey);
+  const release = await escrow.release();
   console.log("release", (await release.signAndSend(signer)).hash);
   console.log("state  ", await escrow.state());
 

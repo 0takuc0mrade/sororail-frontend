@@ -13,25 +13,69 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./stellar-wallets-kit": {
+      "types": "./dist/signers/stellar-wallets-kit.d.ts",
+      "import": "./dist/signers/stellar-wallets-kit.js",
+      "require": "./dist/signers/stellar-wallets-kit.cjs"
+    },
+    "./errors": {
+      "types": "./dist/errors/index.d.ts",
+      "import": "./dist/errors/index.js",
+      "require": "./dist/errors/index.cjs"
+    },
+    "./utils": {
+      "types": "./dist/utils/index.d.ts",
+      "import": "./dist/utils/index.js",
+      "require": "./dist/utils/index.cjs"
+    },
+    "./signers": {
+      "types": "./dist/signers/index.d.ts",
+      "import": "./dist/signers/index.js",
+      "require": "./dist/signers/index.cjs"
     }
   },
   "files": [
     "dist",
     "CHANGELOG.md"
   ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "tsup",
-    "lint": "tsc --noEmit",
+    "docs:api": "typedoc",
+    "lint": "eslint src test examples",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "api:check": "node scripts/api-surface.mjs",
+    "api:update": "node scripts/api-surface.mjs --update",
+    "bundle:check": "node scripts/check-bundle-size.mjs",
     "test:integration": "bash examples/run-integration.sh",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "typecheck:examples": "tsc --noEmit -p tsconfig.examples.json"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "^17.0.1"
+    "@stellar/stellar-sdk": "^17.0.1",
+    "sororail-frontend": "file:../.."
+  },
+  "peerDependencies": {
+    "@creit.tech/stellar-wallets-kit": ">=0.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@creit.tech/stellar-wallets-kit": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^2.1.9",
     "tsup": "^8.3.5",
     "tsx": "^4.23.13",
+    "typedoc": "^0.28.0",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   }

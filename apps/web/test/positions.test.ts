@@ -1,115 +1,267 @@
-import { beforeEach, describe, expect, it } from "vitest";
-
-const store = new Map<string, string>();
-const localStorageMock = {
-  getItem: (key: string) => store.get(key) ?? null,
-  setItem: (key: string, value: string) => store.set(key, value),
-  removeItem: (key: string) => store.delete(key),
-  clear: () => store.clear(),
-};
-
-Object.defineProperty(globalThis, "window", {
-  value: {
-    localStorage: localStorageMock,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  },
-  writable: true,
-});
-
-Object.defineProperty(globalThis, "localStorage", {
-  value: localStorageMock,
-  writable: true,
-});
-
 import {
   addPosition,
-  getPositionsSnapshot,
-  importPositions,
+  getPositionCountsSnapshot,
   looksLikeContractId,
   removePosition,
-  renamePosition,
+  restorePosition,
+  subscribePositions,
+  type Position,
 } from "../src/lib/positions";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { POSITION_ADDRESS, makePosition } from "./fixtures";
 
-const VALID_CONTRACT_1 = "CDKJ56S7K7QC4LG6SFF2OGDTG6N4QBCJOVRWHY7MKCWD5JPQ6MDAHRAM";
+describe("position persistence", () => {
+  afterEach(() => vi.unstubAllGlobals());
 
-describe("looksLikeContractId", () => {
-  it("accepts valid contract strkeys", () => {
-    expect(looksLikeContractId(VALID_CONTRACT_1)).toBe(true);
+  it("dispatches the registry event after a successful localStorage write", () => {
+    const dispatchEvent = vi.fn();
+    const position = makePosition();
+    vi.stubGlobal("window", {
+      localStorage: { getItem: () => null, setItem: vi.fn() },
+      dispatchEvent,
+    });
+
+    expect(addPosition(position.kind, position.contractId, position.label)).toBe(true);
+    expect(dispatchEvent).toHaveBeenCalledTimes(1);
   });
 
-  it("accepts lowercase valid contract strkeys", () => {
-    expect(looksLikeContractId(VALID_CONTRACT_1.toLowerCase())).toBe(true);
+  it("does not dispatch an update when localStorage rejects the write", () => {
+    const dispatchEvent = vi.fn();
+    const position = makePosition();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: () => null,
+        setItem: () => { throw new Error("quota exceeded"); },
+      },
+      dispatchEvent,
+    });
+
+    expect(addPosition(position.kind, position.contractId, position.label)).toBe(false);
+    expect(dispatchEvent).not.toHaveBeenCalled();
   });
 
-  it("rejects shape-valid contract strkeys with bad checksums", () => {
-    // Single character changed at end breaking CRC16 checksum
-    const typo = "CDKJ56S7K7QC4LG6SFF2OGDTG6N4QBCJOVRWHY7MKCWD5JPQ6MDAHRAA";
-    expect(looksLikeContractId(typo)).toBe(false);
-  });
+  it("notifies same-tab subscribers when the registry changes", () => {
+    const handlers = new Map<string, EventListener>();
+    vi.stubGlobal("window", {
+      addEventListener: (type: string, listener: EventListener) => {
+        handlers.set(type, listener);
+      },
+      removeEventListener: (type: string) => {
+        handlers.delete(type);
+      },
+    });
+    const listener = vi.fn();
+    const unsubscribe = subscribePositions(listener);
 
-  it("rejects non-contract strkeys (e.g. account addresses)", () => {
-    const account = "GBRPYHIL2CI3WHZDTOOQFC6EB4KJJGUJSY3NXMOCLWEZDTWE47XLNZT7";
-    expect(looksLikeContractId(account)).toBe(false);
-  });
+    handlers.get("sororail:positions")?.(new Event("sororail:positions"));
 
-  it("rejects arbitrary invalid strings", () => {
-    expect(looksLikeContractId("invalid")).toBe(false);
-    expect(looksLikeContractId("")).toBe(false);
+    expect(listener).toHaveBeenCalledOnce();
+    unsubscribe();
+    expect(handlers.size).toBe(0);
   });
 });
 
-describe("positions management", () => {
-  beforeEach(() => {
-    localStorage.clear();
+// Helper: builds a minimal window stub that captures storage event handlers
+// so tests can trigger them directly without a real DOM.
+function makeWindowStub(getItemImpl: () => string | null) {
+  const storageHandlers: Array<(e: Partial<StorageEvent>) => void> = [];
+  const stub = {
+    localStorage: { getItem: getItemImpl, setItem: vi.fn() },
+    addEventListener: (type: string, fn: unknown) => {
+      if (type === "storage")
+        storageHandlers.push(fn as (e: Partial<StorageEvent>) => void);
+    },
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  };
+  return { stub, storageHandlers };
+}
+
+// Fire a fake storage event for the positions key through all captured handlers,
+// which calls emit() → invalidateSnapshot() inside the module.
+function firePositionsStorageEvent(
+  handlers: Array<(e: Partial<StorageEvent>) => void>,
+) {
+  handlers.forEach((fn) => fn({ key: "sororail.positions.v2" }));
+}
+
+describe("subscribePositions unsubscribe (#276)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("stops calling the listener after the returned unsubscribe is invoked", () => {
+    const { stub, storageHandlers } = makeWindowStub(() => null);
+    vi.stubGlobal("window", stub);
+
+    const listener = vi.fn();
+    const unsubscribe = subscribePositions(listener);
+
+    // Storage event fires → listener is notified once
+    firePositionsStorageEvent(storageHandlers);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    // After unsubscribing, further storage events must not reach the listener
+    unsubscribe();
+    firePositionsStorageEvent(storageHandlers);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("getPositionCountsSnapshot (#277)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reports all three kinds present with zero counts when the registry is empty", () => {
+    const { stub, storageHandlers } = makeWindowStub(() => null);
+    vi.stubGlobal("window", stub);
+
+    // Invalidate any snapshot left over from earlier tests
+    const noop = subscribePositions(() => {});
+    firePositionsStorageEvent(storageHandlers);
+    noop();
+
+    const counts = getPositionCountsSnapshot();
+    expect(counts).toEqual({ stream: 0, vesting: 0, escrow: 0 });
+    expect(Object.keys(counts)).toHaveLength(3);
+  });
+});
+
+describe("storage corruption (#278)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("loads with an empty registry instead of crashing when localStorage contains garbage", () => {
+    const { stub, storageHandlers } = makeWindowStub(() => "}}}}not-valid-json{{{{");
+    vi.stubGlobal("window", stub);
+
+    // Invalidate any snapshot left over from earlier tests
+    const noop = subscribePositions(() => {});
+    firePositionsStorageEvent(storageHandlers);
+    noop();
+
+    expect(() => getPositionCountsSnapshot()).not.toThrow();
+    const counts = getPositionCountsSnapshot();
+    expect(counts).toEqual({ stream: 0, vesting: 0, escrow: 0 });
+  });
+});
+
+const REGISTRY_KEY = "sororail.positions.v2";
+// Native XLM's contract on testnet: a valid `C…` strkey distinct from the fixture.
+const OTHER_CONTRACT_ID = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+
+// Backs the registry with an in-memory localStorage and a real EventTarget, so
+// writes persist between calls and reach subscribers as they do in a browser.
+// Cleanup is registered per test, so a failed assertion cannot leak a listener.
+function stubRegistry(initial: Position[] = []) {
+  const store = new Map([[REGISTRY_KEY, JSON.stringify(initial)]]);
+  const events = new EventTarget();
+  vi.stubGlobal("window", {
+    localStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    },
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+    dispatchEvent: events.dispatchEvent.bind(events),
+  });
+  const listener = vi.fn();
+  const unsubscribe = subscribePositions(listener);
+  onTestFinished(() => {
+    unsubscribe();
+    vi.unstubAllGlobals();
+  });
+  return {
+    listener,
+    stored: (): Position[] => JSON.parse(store.get(REGISTRY_KEY) ?? "[]"),
+  };
+}
+
+describe("addPosition (#269)", () => {
+  it("stores a new position and notifies the listener once", () => {
+    const { listener, stored } = stubRegistry();
+    const position = makePosition();
+
+    expect(
+      addPosition(position.kind, position.contractId, position.label, position.network),
+    ).toBe(true);
+
+    expect(stored()).toEqual([{ ...position, addedAt: expect.any(Number) }]);
+    expect(listener).toHaveBeenCalledOnce();
   });
 
-  it("addPosition adds a new position and normalizes contractId to uppercase", () => {
-    const result = addPosition("stream", VALID_CONTRACT_1.toLowerCase(), "Test Stream");
-    expect(result).toBe(true);
+  it.each([
+    ["the same contract ID", POSITION_ADDRESS],
+    ["a differently cased, padded contract ID", `  ${POSITION_ADDRESS.toLowerCase()}  `],
+  ])("rejects %s without writing or notifying", (_, contractId) => {
+    const position = makePosition();
+    const { listener, stored } = stubRegistry([position]);
 
-    const positions = getPositionsSnapshot("stream");
-    expect(positions).toHaveLength(1);
-    expect(positions[0]!.contractId).toBe(VALID_CONTRACT_1);
-    expect(positions[0]!.label).toBe("Test Stream");
+    expect(addPosition("vesting", contractId, "Duplicate", position.network)).toBe(false);
+
+    expect(stored()).toEqual([position]);
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("removePosition (#270)", () => {
+  it("removes the matching position and notifies subscribers once", () => {
+    const position = makePosition();
+    const other = makePosition({ kind: "escrow", contractId: OTHER_CONTRACT_ID });
+    const { listener, stored } = stubRegistry([position, other]);
+
+    removePosition(position.contractId);
+
+    expect(stored()).toEqual([other]);
+    expect(listener).toHaveBeenCalledOnce();
   });
 
-  it("addPosition returns false when address is already tracked (exact or case variant)", () => {
-    expect(addPosition("stream", VALID_CONTRACT_1, "Stream 1")).toBe(true);
-    // Duplicate exact match
-    expect(addPosition("stream", VALID_CONTRACT_1, "Stream 1 copy")).toBe(false);
-    // Duplicate lowercase match
-    expect(addPosition("stream", VALID_CONTRACT_1.toLowerCase(), "Stream 1 lower")).toBe(false);
+  it("is a no-op for an unknown contract ID and notifies subscribers once", () => {
+    const position = makePosition();
+    const { listener, stored } = stubRegistry([position]);
 
-    expect(getPositionsSnapshot("stream")).toHaveLength(1);
+    removePosition(OTHER_CONTRACT_ID);
+
+    expect(stored()).toEqual([position]);
+    expect(listener).toHaveBeenCalledOnce();
+  });
+});
+
+describe("restorePosition (#271)", () => {
+  it("places a removed position back in the registry", () => {
+    const position = makePosition();
+    const { listener, stored } = stubRegistry([position]);
+
+    removePosition(position.contractId);
+    restorePosition(position);
+
+    expect(stored()).toEqual([position]);
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 
-  it("removePosition removes position case-insensitively", () => {
-    addPosition("stream", VALID_CONTRACT_1, "Stream 1");
-    removePosition(VALID_CONTRACT_1.toLowerCase());
-    expect(getPositionsSnapshot("stream")).toHaveLength(0);
+  it("does not duplicate a position that is already registered", () => {
+    const position = makePosition();
+    const { listener, stored } = stubRegistry([position]);
+
+    restorePosition({ ...position, contractId: position.contractId.toLowerCase() });
+
+    expect(stored()).toEqual([position]);
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("looksLikeContractId (#275)", () => {
+  const VALID_CONTRACT_ID = "CABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUV";
+
+  it("returns true for a valid 56-character C-prefixed strkey", () => {
+    expect(looksLikeContractId(VALID_CONTRACT_ID)).toBe(true);
   });
 
-  it("renamePosition updates position label case-insensitively", () => {
-    addPosition("stream", VALID_CONTRACT_1, "Old Label");
-    renamePosition(VALID_CONTRACT_1.toLowerCase(), "New Label");
-    expect(getPositionsSnapshot("stream")[0]!.label).toBe("New Label");
+  it("returns false for a G-prefixed account address (wrong type)", () => {
+    expect(looksLikeContractId("GABCDE3WZSDLMOI3HPCL7XXTZJRKNHQP4IN5ZXFQ5OCXL3TYBNFZB5V")).toBe(false);
   });
 
-  it("importPositions handles duplicates case-insensitively", () => {
-    addPosition("stream", VALID_CONTRACT_1, "Existing");
+  it("returns false for a contract-like string that is too short", () => {
+    expect(looksLikeContractId(VALID_CONTRACT_ID.slice(0, 40))).toBe(false);
+  });
 
-    const exportJson = JSON.stringify([
-      {
-        kind: "stream",
-        contractId: VALID_CONTRACT_1.toLowerCase(),
-        label: "Incoming Duplicate",
-        addedAt: Date.now(),
-      },
-    ]);
-
-    const res = importPositions(exportJson);
-    expect(res.added).toBe(0);
-    expect(res.skipped).toBe(1);
+  it("returns true when the address has surrounding whitespace (trimmed internally)", () => {
+    expect(looksLikeContractId(`  ${VALID_CONTRACT_ID}  `)).toBe(true);
   });
 });

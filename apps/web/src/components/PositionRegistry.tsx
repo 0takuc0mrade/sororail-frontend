@@ -3,11 +3,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { ContractLink } from "@/components/ContractLink";
+import { Address } from "@/components/Money";
+import { useToast } from "@/hooks/useToast";
 import {
   addPosition,
   exportPositions,
+  getPositionCountSnapshot,
+  getPositionCountsSnapshot,
   getPositionsSnapshot,
   importPositions,
+  MAX_IMPORT_SIZE,
   looksLikeContractId,
   removePosition,
   renamePosition,
@@ -21,6 +26,11 @@ const UNDO_WINDOW_MS = 6000;
 
 /** Stable SSR snapshot: localStorage does not exist on the server. */
 const SERVER_POSITIONS: Position[] = [];
+const SERVER_COUNTS: Record<PositionKind, number> = {
+  stream: 0,
+  vesting: 0,
+  escrow: 0,
+};
 
 /**
  * Subscribes to the local registry, re-reading when it changes.
@@ -38,6 +48,42 @@ export function usePositions(kind: PositionKind): Position[] {
   );
 }
 
+export function usePositionCount(kind: PositionKind): number {
+  return useSyncExternalStore(
+    subscribePositions,
+    () => getPositionCountSnapshot(kind),
+    () => 0,
+  );
+}
+
+export function usePositionCounts(): Record<PositionKind, number> {
+  return useSyncExternalStore(
+    subscribePositions,
+    getPositionCountsSnapshot,
+    () => SERVER_COUNTS,
+  );
+}
+
+/** Refresh chain-backed position state periodically and when a tab returns. */
+export function usePositionPolling(refresh: () => void | Promise<void>) {
+  useEffect(() => {
+    let active = false;
+    const poll = () => {
+      if (document.visibilityState !== "visible" || active) return;
+      active = true;
+      void Promise.resolve(refresh()).finally(() => {
+        active = false;
+      });
+    };
+    const interval = window.setInterval(poll, 15_000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", poll);
+    };
+  }, [refresh]);
+}
+
 /**
  * Registers a contract address with the app.
  *
@@ -49,13 +95,20 @@ export function usePositions(kind: PositionKind): Position[] {
 export function AddPositionForm({
   kind,
   noun,
+  initialContractId,
 }: {
   kind: PositionKind;
   noun: string;
+  /** Pre-fills the contract address field, e.g. from a deep-link `?add=` param. */
+  initialContractId?: string;
 }) {
-  const [contractId, setContractId] = useState("");
+  const [contractId, setContractId] = useState(initialContractId ?? "");
   const [label, setLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialContractId) setContractId(initialContractId);
+  }, [initialContractId]);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -65,9 +118,8 @@ export function AddPositionForm({
       );
       return;
     }
-    const added = addPosition(kind, contractId, label);
-    if (!added) {
-      setError("That contract address is already tracked.");
+    if (!addPosition(kind, contractId, label)) {
+      setError("Could not save in this browser, or this contract is already tracked.");
       return;
     }
     setContractId("");
@@ -120,6 +172,7 @@ export function AddPositionForm({
 
 export function PositionHeader({ position }: { position: Position }) {
   const [editing, setEditing] = useState(false);
+  const displayLabel = position.label?.trim() || position.contractId;
   const [draftLabel, setDraftLabel] = useState(position.label);
   const [pendingRemoval, setPendingRemoval] = useState(false);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -152,7 +205,7 @@ export function PositionHeader({ position }: { position: Position }) {
     return (
       <div className="spread" role="status">
         <p className="small muted m-0">
-          Stopped tracking &ldquo;{position.label}&rdquo;. The contract is untouched.
+          Stopped tracking &ldquo;{displayLabel}&rdquo;. The contract is untouched.
         </p>
         <button type="button" className="button--quiet" onClick={undoRemoval}>
           Undo
@@ -188,7 +241,7 @@ export function PositionHeader({ position }: { position: Position }) {
           </form>
         ) : (
           <h3>
-            {position.label}{" "}
+            {displayLabel}{" "}
             <button
               type="button"
               className="button--quiet"
@@ -199,9 +252,7 @@ export function PositionHeader({ position }: { position: Position }) {
             </button>
           </h3>
         )}
-        <ContractLink className="addr" id={position.contractId}>
-          {position.contractId}
-        </ContractLink>
+        <Address value={position.contractId} explorer />
       </div>
       <button
         type="button"
@@ -220,9 +271,9 @@ export function PositionHeader({ position }: { position: Position }) {
  * only in this browser's `localStorage`.
  */
 export function PositionBackup() {
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const toast = useToast();
 
   function handleExport() {
     const json = exportPositions();
@@ -237,12 +288,18 @@ export function PositionBackup() {
 
   function handleImportFile(file: File) {
     setError(null);
-    setMessage(null);
+    // Refuse before reading: loading a huge file into memory is what freezes the tab (#443).
+    if (file.size > MAX_IMPORT_SIZE) {
+      setError(
+        `That file is too large to be a positions backup (limit ${MAX_IMPORT_SIZE / 1024} KB).`,
+      );
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const result = importPositions(String(reader.result ?? ""));
-        setMessage(
+        toast.success(
           `Imported ${result.added} position${result.added === 1 ? "" : "s"}` +
             (result.skipped ? ` (${result.skipped} already tracked)` : "") +
             ".",
@@ -277,6 +334,7 @@ export function PositionBackup() {
           ref={fileInputRef}
           type="file"
           accept="application/json,.json"
+          aria-label="Import positions backup file"
           className="sr-only"
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -285,7 +343,6 @@ export function PositionBackup() {
           }}
         />
       </div>
-      {message ? <p className="small muted m-0">{message}</p> : null}
       {error ? <p className="small text-danger m-0">{error}</p> : null}
     </div>
   );

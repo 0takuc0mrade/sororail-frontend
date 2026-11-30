@@ -113,6 +113,7 @@ export {
   STROOPS_DECIMALS,
   formatAmount,
   fromStroops,
+  parseAmountInput,
   requirePositive,
   toStroops,
 } from "./utils/amounts.js";
@@ -139,3 +140,5 @@ export type { TransactionResult, TransactionStatus, WaitForTransactionOptions } 
 
 export { decodeEvent } from "./events/index.js";
 export type { DecodedEvent, RawEvent } from "./events/index.js";
+
+export { batchRead, batchReadSafe } from "./utils/batch.js";
