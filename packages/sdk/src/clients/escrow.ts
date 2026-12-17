@@ -8,6 +8,7 @@ import { requirePositive } from "../utils/amounts.js";
 import {
   addr,
   asBigInt,
+  asBoolean,
   asOptional,
   asRecord,
   asString,
@@ -40,6 +41,18 @@ function parseState(value: unknown): EscrowStateName {
     );
   }
   return name;
+}
+
+function parseParties(value: unknown): { depositor: string; beneficiary: string } {
+  if (!Array.isArray(value) || value.length !== 2) {
+    throw new ValidationError(
+      `Expected the parties from the contract as a (depositor, beneficiary) pair, got ${JSON.stringify(value)}.`,
+    );
+  }
+  return {
+    depositor: asString(value[0], "depositor"),
+    beneficiary: asString(value[1], "beneficiary"),
+  };
 }
 
 function parseEscrow(value: unknown): Escrow {
@@ -145,5 +158,32 @@ export class EscrowClient extends BaseClient {
   /** The full agreement. */
   get(): Promise<Escrow> {
     return this.read("get", [], parseEscrow);
+  }
+
+  /**
+   * Seconds until the deadline, by the ledger clock. Returns `0` once the
+   * deadline has been reached.
+   */
+  timeToDeadline(): Promise<bigint> {
+    return this.read("time_to_deadline", [], (v) =>
+      asBigInt(v, "time_to_deadline"),
+    );
+  }
+
+  /** Whether the escrow can currently be funded. */
+  isFundable(): Promise<boolean> {
+    return this.read("is_fundable", [], (v) => asBoolean(v, "is_fundable"));
+  }
+
+  /** The arbiter, or `null` when the escrow was created without one. */
+  arbiter(): Promise<string | null> {
+    return this.read("arbiter", [], (v) =>
+      asOptional(v, (inner) => asString(inner, "arbiter")),
+    );
+  }
+
+  /** The depositor and beneficiary of the agreement. */
+  parties(): Promise<{ depositor: string; beneficiary: string }> {
+    return this.read("parties", [], parseParties);
   }
 }

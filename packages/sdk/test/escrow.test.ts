@@ -120,3 +120,90 @@ describe("EscrowClient.get", () => {
     await expect(result).rejects.toThrow(/arbiter/);
   });
 });
+
+describe("EscrowClient views", () => {
+  let rpc: ReturnType<typeof mockRpc>;
+
+  beforeEach(() => {
+    rpc = mockRpc();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("decodes timeToDeadline as a bigint beyond Number.MAX_SAFE_INTEGER", async () => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(
+      nativeToScVal(9_007_199_254_740_993n, { type: "u64" }),
+    ));
+    const result = await new EscrowClient(clientOptions).timeToDeadline();
+    expect(typeof result).toBe("bigint");
+    expect(result).toBe(9_007_199_254_740_993n);
+
+    const invocation = contractInvocation(rpc.simulateTransaction.mock.calls[0]![0]);
+    expect(Address.fromScAddress(invocation.contractAddress).toString()).toBe(CONTRACT);
+    expect(invocation.functionName.toString()).toBe("time_to_deadline");
+    expect(invocation.args).toEqual([]);
+  });
+
+  it.each([
+    ["true", true],
+    ["false", false],
+  ] as const)("decodes isFundable when %s", async (_label, fundable) => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(xdr.ScVal.scvBool(fundable)));
+    await expect(new EscrowClient(clientOptions).isFundable()).resolves.toBe(fundable);
+
+    const invocation = contractInvocation(rpc.simulateTransaction.mock.calls[0]![0]);
+    expect(invocation.functionName.toString()).toBe("is_fundable");
+    expect(invocation.args).toEqual([]);
+  });
+
+  it("rejects a non-boolean isFundable value", async () => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(nativeToScVal(1, { type: "u32" })));
+    const result = new EscrowClient(clientOptions).isFundable();
+    await expect(result).rejects.toThrow(ValidationError);
+    await expect(result).rejects.toThrow(/is_fundable/);
+  });
+
+  it.each([
+    ["present", nativeToScVal(ARBITER, { type: "address" }), ARBITER],
+    ["void", xdr.ScVal.scvVoid(), null],
+  ] as const)("decodes arbiter when %s", async (_label, value, expected) => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(value));
+    await expect(new EscrowClient(clientOptions).arbiter()).resolves.toBe(expected);
+
+    const invocation = contractInvocation(rpc.simulateTransaction.mock.calls[0]![0]);
+    expect(invocation.functionName.toString()).toBe("arbiter");
+    expect(invocation.args).toEqual([]);
+  });
+
+  it("rejects an arbiter that is not an address", async () => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(nativeToScVal(7, { type: "u32" })));
+    const result = new EscrowClient(clientOptions).arbiter();
+    await expect(result).rejects.toThrow(ValidationError);
+    await expect(result).rejects.toThrow(/arbiter/);
+  });
+
+  it("decodes parties as the depositor and beneficiary pair", async () => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(xdr.ScVal.scvVec([
+      nativeToScVal(PAYER, { type: "address" }),
+      nativeToScVal(PAYEE, { type: "address" }),
+    ])));
+    await expect(new EscrowClient(clientOptions).parties()).resolves.toEqual({
+      depositor: PAYER,
+      beneficiary: PAYEE,
+    });
+
+    const invocation = contractInvocation(rpc.simulateTransaction.mock.calls[0]![0]);
+    expect(invocation.functionName.toString()).toBe("parties");
+    expect(invocation.args).toEqual([]);
+  });
+
+  it("rejects parties that are not a two-element pair", async () => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(xdr.ScVal.scvVec([
+      nativeToScVal(PAYER, { type: "address" }),
+    ])));
+    const result = new EscrowClient(clientOptions).parties();
+    await expect(result).rejects.toThrow(ValidationError);
+    await expect(result).rejects.toThrow(/parties/);
+  });
+});

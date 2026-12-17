@@ -84,6 +84,21 @@ Either party can cancel, and it takes effect immediately. The payer can also sto
 charges at any time by revoking the token allowance, with or without calling
 `cancel`.
 
+## Pausing, resuming and changing the amount
+
+The payer can pause a subscription with `pause()` and restart it with `resume()`.
+While paused, `charge` fails. The allowance is left alone. Pausing time moves the
+next due date later by the length of the pause, so the payer is not charged the
+moment they resume.
+
+`updateAmount(newAmount)` changes the amount per period from the next period on.
+The period already due is charged at the old amount. The new amount cannot exceed
+a cap set on the authorization.
+
+`get()` reports `pausedAt` (`null` when active), `totalCharged` (the cumulative
+amount pulled), `validUntil` (the expiry, `null` for none), `maxAmount` and
+`pendingAmountPerPeriod`.
+
 ## Skipped periods are forfeited
 
 The next charge is scheduled at `now + periodSeconds` each time a charge
