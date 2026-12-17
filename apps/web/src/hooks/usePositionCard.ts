@@ -3,6 +3,7 @@ import type { Position } from "@/lib/positions";
 import { RPC_URL } from "@/lib/network";
 import type { ContractClientOptions as ClientOptions } from "@/lib/rpc";
 import { useRpc } from "@/lib/rpc-provider";
+import { enqueueRpcCall } from "@/lib/rpc-queue";
 
 interface PositionClient {
   get(): Promise<unknown>;
@@ -40,7 +41,7 @@ export function usePositionCard<ClientType extends PositionClient>(
     const isCurrent = () => requestId === activeRequestIdRef.current;
     setIsRefreshing(true);
     try {
-      const result = (await client.get()) as DataType;
+      const result = (await enqueueRpcCall(() => client.get())) as DataType;
       if (!isCurrent()) return;
       setData(result);
       setLoadError(null);
