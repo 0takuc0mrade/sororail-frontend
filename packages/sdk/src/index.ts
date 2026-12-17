@@ -103,9 +103,11 @@ export type {
   Escrow,
   EscrowStateName,
   Grant,
+  MultiTokenPayment,
   Payment,
   Receipt,
   Stream,
+  WeightedShare,
 } from "./types/index.js";
 
 export {
