@@ -19,11 +19,11 @@ export default [
   },
   {
     ignores: [
-      'dist',
-      'build',
-      '.next',
-      'coverage',
-      'node_modules',
+      '**/dist/**',
+      '**/build/**',
+      '**/.next/**',
+      '**/coverage/**',
+      '**/node_modules/**',
       '**/*.d.ts',
     ],
   },
