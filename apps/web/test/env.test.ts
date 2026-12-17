@@ -17,6 +17,7 @@ describe("parseEnv: valid configuration", () => {
       batchPayoutId: DEFAULT_BATCH_PAYOUT_ID,
       explorerUrl: null,
       lowXlmThreshold: 2,
+      horizonUrl: "https://horizon-testnet.stellar.org",
     });
   });
 
@@ -56,6 +57,7 @@ describe("parseEnv: malformed configuration", () => {
     ["NEXT_PUBLIC_RPC_URL", "soroban-testnet.stellar.org"],
     ["NEXT_PUBLIC_RPC_URL", "ftp://rpc.example.org"],
     ["NEXT_PUBLIC_EXPLORER_URL", "not a url"],
+    ["NEXT_PUBLIC_HORIZON_URL", "horizon-testnet.stellar.org"],
   ])("rejects a bad URL in %s: %s", (name, value) => {
     expect(() => parseEnv({ [name]: value })).toThrow(
       new RegExp(`${name}: must be an http`),

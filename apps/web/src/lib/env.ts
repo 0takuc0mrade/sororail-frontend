@@ -18,6 +18,7 @@ export const DEFAULT_BATCH_PAYOUT_ID =
   "CDKJ56S7K7QC4LG6SFF2OGDTG6N4QBCJOVRWHY7MKCWD5JPQ6MDAHRAM";
 /** Below this many XLM, the low-balance warning appears (#400). */
 export const DEFAULT_LOW_XLM_THRESHOLD = 2;
+export const DEFAULT_HORIZON_URL = "https://horizon-testnet.stellar.org";
 
 export interface EnvSource {
   NEXT_PUBLIC_RPC_URL?: string;
@@ -25,6 +26,7 @@ export interface EnvSource {
   NEXT_PUBLIC_BATCH_PAYOUT_ID?: string;
   NEXT_PUBLIC_EXPLORER_URL?: string;
   NEXT_PUBLIC_LOW_XLM_THRESHOLD?: string;
+  NEXT_PUBLIC_HORIZON_URL?: string;
 }
 
 export interface AppEnv {
@@ -35,6 +37,8 @@ export interface AppEnv {
   explorerUrl: string | null;
   /** XLM below which the low-balance warning shows. */
   lowXlmThreshold: number;
+  /** Horizon base URL, used for native XLM balance lookups. */
+  horizonUrl: string;
 }
 
 /** A non-negative decimal number, such as `2` or `0.5`. */
@@ -96,6 +100,7 @@ export function parseEnv(source: EnvSource): AppEnv {
   const batchPayoutId = check("NEXT_PUBLIC_BATCH_PAYOUT_ID", contractIdProblem);
   const explorerUrl = check("NEXT_PUBLIC_EXPLORER_URL", httpUrlProblem);
   const lowXlmThreshold = check("NEXT_PUBLIC_LOW_XLM_THRESHOLD", nonNegativeNumberProblem);
+  const horizonUrl = check("NEXT_PUBLIC_HORIZON_URL", httpUrlProblem);
 
   if (problems.length > 0) {
     throw new Error(
@@ -109,5 +114,6 @@ export function parseEnv(source: EnvSource): AppEnv {
     batchPayoutId: batchPayoutId ?? DEFAULT_BATCH_PAYOUT_ID,
     explorerUrl: explorerUrl ?? null,
     lowXlmThreshold: lowXlmThreshold === undefined ? DEFAULT_LOW_XLM_THRESHOLD : Number(lowXlmThreshold),
+    horizonUrl: horizonUrl ?? DEFAULT_HORIZON_URL,
   };
 }
