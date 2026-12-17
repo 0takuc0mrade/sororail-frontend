@@ -82,6 +82,19 @@ export interface SimulatedResources {
   footprint?: xdr.LedgerFootprint;
 }
 
+function isLoopbackRpcUrl(rpcUrl: string): boolean {
+  try {
+    const url = new URL(rpcUrl);
+    return url.protocol === "http:" &&
+      (url.hostname === "localhost" ||
+        url.hostname === "127.0.0.1" ||
+        url.hostname === "[::1]" ||
+        url.hostname === "::1");
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A built, unsent contract call.
  *
@@ -293,6 +306,17 @@ export abstract class BaseClient {
 
   constructor(options: ClientOptions) {
     this.options = options;
+    let rpcUrl: URL;
+    try {
+      rpcUrl = new URL(options.rpcUrl);
+    } catch (cause) {
+      throw new ValidationError("The RPC URL is invalid.", { cause });
+    }
+    if (rpcUrl.protocol === "http:" && options.allowHttp && !isLoopbackRpcUrl(options.rpcUrl)) {
+      throw new ValidationError(
+        "allowHttp is only permitted for loopback RPC hosts (localhost, 127.0.0.1, or ::1).",
+      );
+    }
     this.server = new rpc.Server(options.rpcUrl, {
       allowHttp: options.allowHttp ?? false,
     });

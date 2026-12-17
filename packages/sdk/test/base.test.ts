@@ -88,3 +88,32 @@ describe("BaseClient requires a source account for write calls (#251)", () => {
     await expect(client().revoke()).rejects.toBeInstanceOf(ValidationError);
   });
 });
+
+describe("BaseClient allowHttp loopback restriction (#595)", () => {
+  it("allows HTTP for localhost", () => {
+    expect(() => new VestingClient({
+      contractId: CONTRACT,
+      rpcUrl: "http://localhost:8000",
+      networkPassphrase: "Test SoroRail Network ; July 2026",
+      allowHttp: true,
+    })).not.toThrow();
+  });
+
+  it("allows HTTP for 127.0.0.1", () => {
+    expect(() => new VestingClient({
+      contractId: CONTRACT,
+      rpcUrl: "http://127.0.0.1:8000",
+      networkPassphrase: "Test SoroRail Network ; July 2026",
+      allowHttp: true,
+    })).not.toThrow();
+  });
+
+  it("rejects HTTP allowHttp for a remote host", () => {
+    expect(() => new VestingClient({
+      contractId: CONTRACT,
+      rpcUrl: "http://rpc.example.com",
+      networkPassphrase: "Test SoroRail Network ; July 2026",
+      allowHttp: true,
+    })).toThrow(ValidationError);
+  });
+});

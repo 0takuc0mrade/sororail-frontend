@@ -14,10 +14,12 @@ import { Schedule } from "@/components/Schedule";
 import { VestingTimeline } from "@/components/VestingTimeline";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { usePositionCard } from "@/hooks/usePositionCard";
+import { useTokenMetadata } from "@/hooks/useTokenMetadata";
 import { grantStatus, type PositionStatus } from "@/lib/position-status";
 import type { Position } from "@/lib/positions";
 import { useWallet } from "@/lib/wallet";
 import { trackSubmit } from "@/lib/session-activity";
+import { NATIVE_TOKEN } from "@/lib/network";
 
 /** One tracked vesting grant: schedule, balances and its actions (moved from `vesting/page.tsx`, #439). */
 export function GrantCard({
@@ -50,6 +52,9 @@ export function GrantCard({
         setClaimable(null);
       }
     }, []),
+  );
+  const tokenMetadata = useTokenMetadata(
+    grant && grant.token !== NATIVE_TOKEN ? grant.token : undefined,
   );
 
   useEffect(() => {
@@ -112,6 +117,11 @@ export function GrantCard({
         const isBeneficiary = address === g.beneficiary;
         const isGrantor = address === g.grantor;
         const beforeCliff = now < cliffAt;
+        const isCustomToken = g.token !== NATIVE_TOKEN;
+        const decimals =
+          isCustomToken && tokenMetadata.status === "ready"
+            ? tokenMetadata.metadata.decimals
+            : 7;
         const claimHintId = `grant-claim-hint-${position.contractId}`;
         const revokeHintId = `grant-revoke-hint-${position.contractId}`;
         return (
@@ -156,10 +166,10 @@ export function GrantCard({
 
             <div className="grid">
               <Figure label="Total granted">
-                <Money value={g.total} />
+                <Money value={g.total} decimals={decimals} token={isCustomToken ? g.token : undefined} />
               </Figure>
               <Figure label="Claimed">
-                <Money value={g.claimed} direction="outgoing" />
+                <Money value={g.claimed} direction="outgoing" decimals={decimals} token={isCustomToken ? g.token : undefined} />
               </Figure>
               <Figure label="Claimable now">
                 {claimable === null ? (
@@ -169,11 +179,13 @@ export function GrantCard({
                     value={claimable}
                     direction="incoming"
                     approximate={!g.revokedAt}
+                    decimals={decimals}
+                    token={isCustomToken ? g.token : undefined}
                   />
                 )}
               </Figure>
               <Figure label="Returned to grantor">
-                <Money value={g.returned} />
+                <Money value={g.returned} decimals={decimals} token={isCustomToken ? g.token : undefined} />
               </Figure>
             </div>
 
