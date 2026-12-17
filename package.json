@@ -19,6 +19,7 @@
     "version-packages": "changeset version",
     "release": "pnpm build && changeset publish",
     "knip": "pnpm dlx knip@5",
+    "verify": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm knip && pnpm -r test",
     "prepare": "husky install"
   },
   "devDependencies": {
