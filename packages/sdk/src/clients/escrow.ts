@@ -102,8 +102,8 @@ export class EscrowClient extends BaseClient {
    * Pays the beneficiary. Callable by the depositor or the arbiter — never by
    * the beneficiary, which is the point of the escrow.
    */
-  release(): Promise<PreparedCall<void>> {
-    return this.prepare("release", [addr(this.options.publicKey!)], asVoid);
+  async release(): Promise<PreparedCall<void>> {
+    return this.prepare("release", [addr(this.requirePublicKey())], asVoid);
   }
 
   /**
@@ -112,13 +112,13 @@ export class EscrowClient extends BaseClient {
    * The depositor may only do this once the deadline has passed; the arbiter
    * may do it at any time.
    */
-  refund(): Promise<PreparedCall<void>> {
-    return this.prepare("refund", [addr(this.options.publicKey!)], asVoid);
+  async refund(): Promise<PreparedCall<void>> {
+    return this.prepare("refund", [addr(this.requirePublicKey())], asVoid);
   }
 
   /** Freezes the escrow pending an arbiter decision. Either party may call. */
-  dispute(): Promise<PreparedCall<void>> {
-    return this.prepare("dispute", [addr(this.options.publicKey!)], asVoid);
+  async dispute(): Promise<PreparedCall<void>> {
+    return this.prepare("dispute", [addr(this.requirePublicKey())], asVoid);
   }
 
   /**
