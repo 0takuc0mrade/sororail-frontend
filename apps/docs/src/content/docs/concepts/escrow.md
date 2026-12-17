@@ -20,6 +20,26 @@ An escrow without an arbiter is simpler but less flexible: `dispute` and
 `resolve` are unavailable, and the depositor can only get a refund after the
 deadline has passed.
 
+## Creating an escrow
+
+Deploy one contract per escrow agreement, then call `init` to record the terms:
+
+```ts
+const call = await escrow.init({
+  depositor:   'G...depositor',
+  beneficiary: 'G...beneficiary',
+  arbiter:     'G...arbiter',  // omit or pass null for a two-party escrow
+  token:       'C...token',
+  amount:      50_000n,        // in the token's smallest unit
+  deadline:    BigInt(Math.floor(Date.now() / 1000)) + 7n * 86_400n,
+});
+await call.signAndSend(depositorSigner);
+```
+
+Omit `arbiter` (or pass `null`) for a two-party escrow — `dispute` and
+`resolve` will not be available. `init` fails with `AlreadyInitialized` on
+a second call.
+
 ## State machine
 
 ```

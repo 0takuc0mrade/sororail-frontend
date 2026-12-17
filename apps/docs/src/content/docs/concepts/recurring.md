@@ -62,6 +62,18 @@ Check before charging when you need to know whether a charge would succeed:
 `nextChargeableAt()` reports the stored schedule even after cancellation or
 exhaustion. Use `isChargeable()` for whether a charge would actually succeed.
 
+`get()` returns the full `Authorization` record. The `cancelled` field is the
+most reliable way to test whether the subscription has been terminated:
+
+```ts
+const auth = await recurring.get();
+if (auth.cancelled) {
+  // subscription was cancelled; no further charges will succeed
+}
+// auth.periodsCharged — how many times the payee has successfully charged
+// auth.nextChargeableAt — scheduled timestamp for the next charge (bigint, seconds)
+```
+
 ## Cancelling
 
 ```ts
