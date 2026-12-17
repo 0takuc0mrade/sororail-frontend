@@ -5,6 +5,8 @@ interface PendingTransactionBannerProps {
   hash?: string;
   elapsedSeconds: number;
   onDismiss: () => void;
+  /** Called when the user clicks "Check again" in the timeout state (#629). */
+  onCheckAgain?: () => void;
 }
 
 /** `m:ss`, or `h:mm:ss` past an hour. */
@@ -23,6 +25,7 @@ export function PendingTransactionBanner({
   hash,
   elapsedSeconds,
   onDismiss,
+  onCheckAgain,
 }: PendingTransactionBannerProps) {
   if (status === "idle") return null;
 
@@ -47,6 +50,11 @@ export function PendingTransactionBanner({
         ) : null}
       </div>
       <div className="row">
+        {status === "timeout" && onCheckAgain ? (
+          <button type="button" onClick={onCheckAgain}>
+            Check again
+          </button>
+        ) : null}
         <button type="button" onClick={onDismiss}>
           Dismiss
         </button>

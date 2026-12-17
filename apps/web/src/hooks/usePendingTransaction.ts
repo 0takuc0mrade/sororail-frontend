@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { getDefaultRpc } from "@/lib/rpc";
+
 /** How long a transaction may stay unconfirmed before the banner says so (#398). */
 export const PENDING_TIMEOUT_MS = 45_000;
 
@@ -33,6 +35,12 @@ export interface PendingTransactionState {
   elapsedSeconds: number;
   /** Hides the banner for the current run. The next run shows it again. */
   dismiss: () => void;
+  /**
+   * Queries the network for the current hash and transitions to `success`
+   * if confirmed, or stays on `timeout` if still not found. Only callable
+   * in `timeout` state; no-ops otherwise.
+   */
+  checkAgain: () => Promise<void>;
 }
 
 /**
@@ -102,10 +110,36 @@ export function usePendingTransaction({
 
   const dismiss = useCallback(() => setRun(IDLE_RUN), []);
 
+  const checkAgain = useCallback(async () => {
+    setRun((previous) => {
+      if (previous.status !== "timeout" || !previous.hash) return previous;
+      return previous;
+    });
+    // Read the current hash outside of a setState call so we can use it in the async path.
+    const currentHash = run.hash;
+    if (run.status !== "timeout" || !currentHash) return;
+
+    try {
+      const { server } = getDefaultRpc();
+      const result = await server.getTransaction(currentHash);
+      if (result.status === "SUCCESS") {
+        const ended = Date.now();
+        setRun((previous) =>
+          previous.status === "timeout"
+            ? { ...previous, status: "success", endedAt: ended, now: ended }
+            : previous,
+        );
+      }
+      // NOT_FOUND or FAILED: stay on timeout so the user can dismiss or retry later.
+    } catch {
+      // Network error — stay on timeout; the user can try again.
+    }
+  }, [run.status, run.hash]);
+
   const elapsedSeconds =
     run.startedAt === null
       ? 0
       : Math.max(0, Math.floor(((run.endedAt ?? run.now) - run.startedAt) / 1000));
 
-  return { status: run.status, hash: run.hash, elapsedSeconds, dismiss };
+  return { status: run.status, hash: run.hash, elapsedSeconds, dismiss, checkAgain };
 }
