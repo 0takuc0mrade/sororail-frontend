@@ -70,13 +70,75 @@ describe("RecurringClient.authorize", () => {
     expect(Address.fromScAddress(prepared.contractAddress).toString()).toBe(CONTRACT);
     expect(prepared.functionName.toString()).toBe("authorize");
     expect(prepared.args.map((arg) => scValToNative(arg))).toEqual([
-      PAYER, PAYEE, TOKEN, authorization.amountPerPeriod, authorization.periodSeconds, maxPeriods,
+      PAYER, PAYEE, TOKEN, authorization.amountPerPeriod, authorization.periodSeconds, maxPeriods, null,
     ]);
     expect(prepared.args.map((arg) => arg.type)).toEqual([
       "scvAddress", "scvAddress", "scvAddress", "scvI128", "scvU64",
-      maxPeriods === null ? "scvVoid" : "scvU32",
+      maxPeriods === null ? "scvVoid" : "scvU32", "scvVoid",
     ]);
     expect(rpc.simulateTransaction).not.toHaveBeenCalled();
+    await expect(call.simulate()).resolves.toBeUndefined();
+  });
+});
+
+describe("RecurringClient.authorize validUntil", () => {
+  it.each<[string, { validUntil?: bigint | null }, bigint | null]>([
+    ["omitted", {}, null],
+    ["null", { validUntil: null }, null],
+    ["a timestamp", { validUntil: 1_900_000_000n }, 1_900_000_000n],
+    ["a timestamp beyond Number.MAX_SAFE_INTEGER", { validUntil: 9_007_199_254_740_993n }, 9_007_199_254_740_993n],
+  ])("encodes validUntil %s as the seventh argument", async (_label, extra, expected) => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(xdr.ScVal.scvVoid()));
+    const call = await new RecurringClient(clientOptions).authorize({ ...authorization, ...extra });
+    const prepared = contractInvocation(call);
+
+    expect(prepared.functionName.toString()).toBe("authorize");
+    expect(prepared.args).toHaveLength(7);
+    expect(scValToNative(prepared.args[6]!)).toEqual(expected);
+    expect(prepared.args[6]!.type).toBe(expected === null ? "scvVoid" : "scvU64");
+    expect(rpc.simulateTransaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("RecurringClient.pause and resume", () => {
+  it.each(["pause", "resume"] as const)("%s takes no arguments and is sent as the payer", async (method) => {
+    const call = await new RecurringClient(clientOptions)[method]();
+    expect(rpc.getAccount).toHaveBeenCalledWith(PAYER);
+    expect(rpc.simulateTransaction).not.toHaveBeenCalled();
+
+    const invocation = contractInvocation(call);
+    expect(Address.fromScAddress(invocation.contractAddress).toString()).toBe(CONTRACT);
+    expect(invocation.functionName.toString()).toBe(method);
+    expect(invocation.args).toEqual([]);
+
+    rpc.simulateTransaction.mockResolvedValue(simulation(xdr.ScVal.scvVoid()));
+    await expect(call.simulate()).resolves.toBeUndefined();
+  });
+});
+
+describe("RecurringClient.updateAmount", () => {
+  it.each([
+    ["zero", 0n],
+    ["negative", -1n],
+  ] as const)("rejects a %s amount before accessing RPC", (_label, amount) => {
+    const client = new RecurringClient(clientOptions);
+    expect(() => client.updateAmount(amount)).toThrow(ValidationError);
+    expect(() => client.updateAmount(amount)).toThrow(
+      "The amount per period must be greater than zero.",
+    );
+    expect(rpc.getAccount).not.toHaveBeenCalled();
+    expect(rpc.simulateTransaction).not.toHaveBeenCalled();
+  });
+
+  it("encodes the new amount as a single i128 argument beyond Number.MAX_SAFE_INTEGER", async () => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(xdr.ScVal.scvVoid()));
+    const call = await new RecurringClient(clientOptions).updateAmount(9_007_199_254_740_993n);
+
+    const invocation = contractInvocation(call);
+    expect(Address.fromScAddress(invocation.contractAddress).toString()).toBe(CONTRACT);
+    expect(invocation.functionName.toString()).toBe("update_amount");
+    expect(invocation.args.map((arg) => arg.type)).toEqual(["scvI128"]);
+    expect(scValToNative(invocation.args[0]!)).toBe(9_007_199_254_740_993n);
     await expect(call.simulate()).resolves.toBeUndefined();
   });
 });
@@ -194,6 +256,11 @@ describe("RecurringClient.get", () => {
       period_seconds: nativeToScVal(2_592_000n, { type: "u64" }),
       periods_charged: nativeToScVal(3, { type: "u32" }),
       token: nativeToScVal(TOKEN, { type: "address" }),
+      total_charged: nativeToScVal(27_000n, { type: "i128" }),
+      valid_until: xdr.ScVal.scvVoid(),
+      max_amount: xdr.ScVal.scvVoid(),
+      pending_amount_per_period: xdr.ScVal.scvVoid(),
+      paused_at: xdr.ScVal.scvVoid(),
     };
     return xdr.ScVal.scvMap(
       Object.entries(fields)
@@ -222,6 +289,11 @@ describe("RecurringClient.get", () => {
         periodsCharged: 3,
         nextChargeableAt: 1_900_000_000n,
         cancelled: false,
+        validUntil: null,
+        maxAmount: null,
+        pendingAmountPerPeriod: null,
+        totalCharged: 27_000n,
+        pausedAt: null,
       });
 
       expect(rpc.getAccount).toHaveBeenCalledWith(PAYER);
@@ -240,6 +312,11 @@ describe("RecurringClient.get", () => {
       period_seconds: nativeToScVal(86_400n, { type: "u64" }),
       periods_charged: nativeToScVal(0, { type: "u32" }),
       token: nativeToScVal(TOKEN, { type: "address" }),
+      total_charged: nativeToScVal(27_000n, { type: "i128" }),
+      valid_until: xdr.ScVal.scvVoid(),
+      max_amount: xdr.ScVal.scvVoid(),
+      pending_amount_per_period: xdr.ScVal.scvVoid(),
+      paused_at: xdr.ScVal.scvVoid(),
     };
     rpc.simulateTransaction.mockResolvedValue(
       simulation(
@@ -255,6 +332,42 @@ describe("RecurringClient.get", () => {
     expect(result.cancelled).toBe(true);
     expect(result.periodsCharged).toBe(0);
     expect(result.maxPeriods).toBeNull();
+  });
+
+  it("decodes the validity, cap, pending amount, total and pause fields when set", async () => {
+    const fields: Record<string, xdr.ScVal> = {
+      amount_per_period: nativeToScVal(500n, { type: "i128" }),
+      cancelled: nativeToScVal(false, { type: "bool" }),
+      max_amount: nativeToScVal(1_000n, { type: "i128" }),
+      max_periods: xdr.ScVal.scvVoid(),
+      next_chargeable_at: nativeToScVal(1_900_000_000n, { type: "u64" }),
+      paused_at: nativeToScVal(1_900_000_050n, { type: "u64" }),
+      payee: nativeToScVal(PAYEE, { type: "address" }),
+      payer: nativeToScVal(PAYER, { type: "address" }),
+      pending_amount_per_period: nativeToScVal(750n, { type: "i128" }),
+      period_seconds: nativeToScVal(86_400n, { type: "u64" }),
+      periods_charged: nativeToScVal(2, { type: "u32" }),
+      token: nativeToScVal(TOKEN, { type: "address" }),
+      total_charged: nativeToScVal(9_007_199_254_740_993n, { type: "i128" }),
+      valid_until: nativeToScVal(1_950_000_000n, { type: "u64" }),
+    };
+    rpc.simulateTransaction.mockResolvedValue(
+      simulation(
+        xdr.ScVal.scvMap(
+          Object.entries(fields)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([key, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val })),
+        ),
+      ),
+    );
+
+    await expect(new RecurringClient(clientOptions).get()).resolves.toMatchObject({
+      validUntil: 1_950_000_000n,
+      maxAmount: 1_000n,
+      pendingAmountPerPeriod: 750n,
+      totalCharged: 9_007_199_254_740_993n,
+      pausedAt: 1_900_000_050n,
+    });
   });
 
   it("sends the correct contract invocation with no arguments", async () => {
@@ -289,6 +402,11 @@ describe("RecurringClient.get", () => {
       period_seconds: nativeToScVal(2_592_000n, { type: "u64" }),
       periods_charged: nativeToScVal(3, { type: "u32" }),
       token: nativeToScVal(TOKEN, { type: "address" }),
+      total_charged: nativeToScVal(27_000n, { type: "i128" }),
+      valid_until: xdr.ScVal.scvVoid(),
+      max_amount: xdr.ScVal.scvVoid(),
+      pending_amount_per_period: xdr.ScVal.scvVoid(),
+      paused_at: xdr.ScVal.scvVoid(),
     };
     rpc.simulateTransaction.mockResolvedValue(
       simulation(
