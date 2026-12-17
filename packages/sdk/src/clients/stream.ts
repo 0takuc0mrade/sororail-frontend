@@ -130,6 +130,60 @@ export class StreamClient extends BaseClient {
     return this.read("remaining", [], parseAmount);
   }
 
+  /**
+   * The deposit `create` would pull from the sender for these arguments, as a
+   * read. Returns `ratePerSecond * (stop - start)`.
+   */
+  previewCreate(args: {
+    sender: string;
+    recipient: string;
+    token: string;
+    ratePerSecond: bigint;
+    start: bigint;
+    stop: bigint;
+    cancellable: boolean;
+  }): Promise<bigint> {
+    requirePositive(args.ratePerSecond, "rate");
+    if (args.stop <= args.start) {
+      throw new ValidationError("The stream must stop after it starts.");
+    }
+    return this.read(
+      "preview_create",
+      [
+        addr(args.sender),
+        addr(args.recipient),
+        addr(args.token),
+        i128(args.ratePerSecond),
+        u64(args.start),
+        u64(args.stop),
+        bool(args.cancellable),
+      ],
+      parseAmount,
+    );
+  }
+
+  /** Whether accrual has reached `stop` as of the ledger time. */
+  hasEnded(): Promise<boolean> {
+    return this.read("has_ended", [], (value) => asBoolean(value, "has_ended"));
+  }
+
+  /**
+   * Hands the recipient role to `newRecipient`. Only the current recipient can
+   * call it, and it is refused on a cancelled stream. Accrued but unwithdrawn
+   * funds stay with the old recipient, so they should withdraw first.
+   *
+   * Pass `currentRecipient` when known to reject a no-op transfer locally.
+   */
+  transferRecipient(
+    newRecipient: string,
+    currentRecipient?: string,
+  ): Promise<PreparedCall<void>> {
+    if (currentRecipient !== undefined && currentRecipient === newRecipient) {
+      throw new ValidationError("The new recipient must differ from the current one.");
+    }
+    return this.prepare("transfer_recipient", [addr(newRecipient)], asVoid);
+  }
+
   /** The full stream record. */
   get(): Promise<Stream> {
     return this.read("get", [], parseStream);
