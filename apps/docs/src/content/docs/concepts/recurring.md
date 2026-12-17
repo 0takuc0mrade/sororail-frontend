@@ -1,6 +1,6 @@
 ---
 title: Recurring
-description: Pull-based subscriptions — authorize, charge, cancel, the token allowance that caps payments, and why skipped periods are forfeited.
+description: Pull-based subscriptions — authorize, charge, cancel, the cancelled field, the token allowance that caps payments, and why skipped periods are forfeited.
 ---
 
 The recurring contract lets a payee pull a fixed amount from a payer once per
@@ -61,6 +61,18 @@ Check before charging when you need to know whether a charge would succeed:
 
 `nextChargeableAt()` reports the stored schedule even after cancellation or
 exhaustion. Use `isChargeable()` for whether a charge would actually succeed.
+
+`get()` returns the full `Authorization` record. The `cancelled` field is the
+most reliable way to test whether the subscription has been terminated:
+
+```ts
+const auth = await recurring.get();
+if (auth.cancelled) {
+  // subscription was cancelled; no further charges will succeed
+}
+// auth.periodsCharged — how many times the payee has successfully charged
+// auth.nextChargeableAt — scheduled timestamp for the next charge (bigint, seconds)
+```
 
 ## Cancelling
 

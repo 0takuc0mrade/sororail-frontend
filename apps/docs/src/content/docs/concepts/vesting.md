@@ -1,12 +1,45 @@
 ---
 title: Vesting
-description: How token grants vest over time — cliffs, linear schedules, revocation and claiming.
+description: How token grants vest over time — create, cliffs, linear schedules, remaining, revocation and claiming.
 ---
 
 A vesting grant releases tokens to a beneficiary on a schedule. The grantor
 funds the contract up front; the contract releases tokens linearly between the
 cliff and the end of the schedule, and the beneficiary claims what has vested
 at any point.
+
+## Creating a grant
+
+Deploy one contract per grant, then call `create` to record the terms and
+transfer the total amount from the grantor in one step:
+
+```ts
+const call = await vesting.create({
+  grantor:     'G...grantor',
+  beneficiary: 'G...beneficiary',
+  token:       'C...token',
+  total:       100_000n,   // in the token's smallest unit
+  start:       BigInt(Math.floor(Date.now() / 1000)),
+  cliff:       90n  * 24n * 60n * 60n,  // 90 days
+  duration:    365n * 24n * 60n * 60n,  // 1 year
+  revocable:   true,
+});
+await call.signAndSend(grantorSigner);
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `grantor` | `string` | Account that funds the grant and may revoke it. |
+| `beneficiary` | `string` | Account that receives vested tokens. |
+| `token` | `string` | SAC or custom token contract address. |
+| `total` | `bigint` | Total amount locked in the contract (must be > 0). |
+| `start` | `bigint` | Ledger timestamp (seconds) when vesting begins. |
+| `cliff` | `bigint` | Seconds from `start` before anything vests (0 for no cliff). |
+| `duration` | `bigint` | Seconds from `start` when the grant is fully vested. |
+| `revocable` | `boolean` | Whether the grantor can call `revoke` later. |
+
+`cliff` must not exceed `duration`. `create` fails with `AlreadyInitialized`
+on a second call — deploy a fresh instance for every grant.
 
 ## Spans, not timestamps
 
@@ -68,6 +101,28 @@ if (amount > 0n) {
 
 A claim on a revoked grant is still valid: vested tokens remain claimable
 after revocation.
+
+## Reading grant state
+
+Three cheap reads give a full picture without spending a transaction:
+
+| Method | Returns |
+| --- | --- |
+| `claimable()` | Amount vested minus already claimed — what the beneficiary can pull now. |
+| `remaining()` | Amount still locked in the contract (unvested + unclaimed vested). |
+| `vestedAmount(at)` | Hypothetical vested amount at ledger timestamp `at`. |
+| `get()` | The full `Grant` record: all fields including `claimed`, `returned`, `revokedAt`. |
+
+```ts
+const remaining = await vesting.remaining();
+// remaining drops to 0 once the schedule ends and the beneficiary has claimed everything.
+
+const record = await vesting.get();
+// record.revokedAt is null until revoke() has been called.
+```
+
+`remaining()` is useful on a dashboard: when it reaches zero the contract can
+be archived and no further interaction is needed.
 
 ## Revocation
 

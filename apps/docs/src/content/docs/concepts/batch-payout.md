@@ -60,6 +60,14 @@ A preview that succeeds means the batch will not be rejected for size, an
 invalid amount, or an overflowing total. It does not guarantee sufficient
 balance: the funder's balance is checked when the signed transaction executes.
 
+`preview` accepts the same `Payment[]` shape as `execute`. To preview an
+equal-amount batch, expand it first:
+
+```ts
+const payments = recipients.map((to) => ({ to, amount: amountEach }));
+const receipt  = await batch.preview(payments);
+```
+
 ## The recipient cap
 
 The contract enforces a maximum number of recipients per batch. The cap is
