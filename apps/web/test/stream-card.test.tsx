@@ -102,4 +102,56 @@ describe("StreamCard (#439)", () => {
     expect(screen.getByRole("button", { name: "Top up" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Extend" })).toBeDisabled();
   });
+
+  it("validates top-up amount input before enabling confirm (#598)", () => {
+    render(<StreamCard position={position} />);
+    const topUpButton = screen.getByRole("button", { name: "Top up" });
+    topUpButton.click();
+
+    const amountInput = screen.getByPlaceholderText("e.g. 10") as HTMLInputElement;
+    expect(amountInput).toBeInTheDocument();
+
+    const confirmButton = screen.getByRole("button", { name: "Top up" });
+
+    // Empty input should disable confirm
+    expect(amountInput.value).toBe("");
+    expect(confirmButton).toBeDisabled();
+
+    // Invalid input should show error
+    amountInput.value = "not a number";
+    amountInput.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(screen.getByText("Please enter a valid number")).toBeInTheDocument();
+    expect(confirmButton).toBeDisabled();
+
+    // Negative input should show error
+    amountInput.value = "-10";
+    amountInput.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(screen.getByText("Amount must be positive")).toBeInTheDocument();
+    expect(confirmButton).toBeDisabled();
+
+    // Valid input should enable confirm
+    amountInput.value = "10.0000001";
+    amountInput.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(screen.queryByText(/Please enter|must be positive/)).not.toBeInTheDocument();
+    expect(confirmButton).not.toBeDisabled();
+  });
+
+  it("handles large and small top-up amounts with precision (#598)", () => {
+    render(<StreamCard position={position} />);
+    const topUpButton = screen.getByRole("button", { name: "Top up" });
+    topUpButton.click();
+
+    const amountInput = screen.getByPlaceholderText("e.g. 10") as HTMLInputElement;
+
+    // Test 7-decimal precision
+    amountInput.value = "0.0000001";
+    amountInput.dispatchEvent(new Event("change", { bubbles: true }));
+    const confirmButton = screen.getByRole("button", { name: "Top up" });
+    expect(confirmButton).not.toBeDisabled();
+
+    // Test large amount
+    amountInput.value = "1000000";
+    amountInput.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(confirmButton).not.toBeDisabled();
+  });
 });
