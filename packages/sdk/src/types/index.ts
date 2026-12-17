@@ -99,6 +99,19 @@ export interface Payment {
   amount: bigint;
 }
 
+/** One line of a weighted batch: a recipient and its share in basis points (10_000 = 100%). */
+export interface WeightedShare {
+  to: string;
+  bps: number;
+}
+
+/** One line of a multi-token batch: which token to draw from, who is paid, and how much. */
+export interface MultiTokenPayment {
+  token: string;
+  to: string;
+  amount: bigint;
+}
+
 /** The outcome of a batch. */
 export interface Receipt {
   count: number;

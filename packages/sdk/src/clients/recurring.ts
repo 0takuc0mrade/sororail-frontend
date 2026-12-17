@@ -124,6 +124,16 @@ export class RecurringClient extends BaseClient {
     );
   }
 
+  /** How many charges have been taken so far. */
+  chargesMade(): Promise<number> {
+    return this.read("charges_made", [], (v) => asNumber(v, "charges_made"));
+  }
+
+  /** Cumulative amount charged so far, in the token's smallest unit (includes charges made after an amount change). */
+  totalCharged(): Promise<bigint> {
+    return this.read("total_charged", [], (v) => asBigInt(v, "total_charged"));
+  }
+
   /** The full authorization record. */
   get(): Promise<Authorization> {
     return this.read("get", [], parseAuthorization);
