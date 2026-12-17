@@ -973,21 +973,13 @@ import type { BaseClient } from "../clients/base.js";
  * // if any read rejects, the whole batch rejects
  * ```
  */
-export declare function batchRead<T>(calls: Array<{
-    client: BaseClient;
-    method: string;
-    args?: unknown[];
-}>): Promise<T[]>;
+export declare function batchRead<T>(calls: Array<() => Promise<T>>): Promise<T[]>;
 /**
  * Returns one settled result per item in input order. Successful reads keep
  * their values, while failed reads retain their rejection reasons so callers
  * can render partial success without losing track of which item failed.
  */
-export declare function batchReadSafe<T>(calls: Array<{
-    client: BaseClient;
-    method: string;
-    args?: unknown[];
-}>): Promise<PromiseSettledResult<T>[]>;
+export declare function batchReadSafe<T>(calls: Array<() => Promise<T>>): Promise<PromiseSettledResult<T>[]>;
 
 // ---- src/utils/scval.d.ts ----
 import { xdr } from "@stellar/stellar-sdk";

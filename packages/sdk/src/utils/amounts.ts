@@ -28,16 +28,17 @@ export function toStroops(
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 38) {
     throw new ValidationError(`Invalid decimals: ${decimals}`);
   }
-  // #75 — Strip thousands separators (commas) so spreadsheet exports and
-  // human-pasted amounts like "1,234.50" work instead of failing with a
-  // generic "not a valid decimal amount" error.
-  const trimmed = amount.trim().replace(/,/g, "");
-  if (!/^-?\d*(\.\d*)?$/.test(trimmed) || !/\d/.test(trimmed)) {
+  // #75 — Thousands separators (commas) are accepted, but only where they group
+  // digits in threes (`1,234.50`, `1,234,567`). A comma anywhere else is refused
+  // rather than stripped, since `1,5` would otherwise silently become 15 (#592).
+  const grouped = amount.trim();
+  if (!/^-?(\d{1,3}(,\d{3})+|\d*)(\.\d*)?$/.test(grouped) || !/\d/.test(grouped)) {
     throw new ValidationError(
       `"${amount}" is not a valid decimal amount. Use a plain string such as "12.50".`,
     );
   }
 
+  const trimmed = grouped.replace(/,/g, "");
   const negative = trimmed.startsWith("-");
   const unsigned = negative ? trimmed.slice(1) : trimmed;
   const [whole = "", fraction = ""] = unsigned.split(".");
@@ -103,7 +104,12 @@ export function formatAmount(
   const unsigned = negative ? plain.slice(1) : plain;
   const [whole = "0", fraction] = unsigned.split(".");
   const grouped = BigInt(whole).toLocaleString(locale);
-  const body = fraction ? `${grouped}.${fraction}` : grouped;
+  // #593 — join with the locale's decimal separator (`,` in de-DE), not always ".".
+  const decimalSep =
+    new Intl.NumberFormat(locale)
+      .formatToParts(1.5)
+      .find((p) => p.type === "decimal")?.value ?? ".";
+  const body = fraction ? `${grouped}${decimalSep}${fraction}` : grouped;
   return negative ? `-${body}` : body;
 }
 
