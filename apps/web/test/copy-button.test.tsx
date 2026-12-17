@@ -15,9 +15,6 @@ describe("CopyButton", () => {
 
   it("announces success via live region after copy", async () => {
     const user = userEvent.setup();
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
-    });
     render(<CopyButton text="CABC123" />);
     await user.click(screen.getByRole("button"));
     const live = screen.getByRole("status");
