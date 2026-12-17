@@ -1,10 +1,11 @@
 /** Native XLM balance lookup for the connected wallet (#400). */
 
+import { LOW_XLM_THRESHOLD } from "./network";
+
+export { LOW_XLM_THRESHOLD };
+
 export const HORIZON_URL =
   process.env["NEXT_PUBLIC_HORIZON_URL"] ?? "https://horizon-testnet.stellar.org";
-
-/** Below this many XLM, fees are likely to fail. */
-export const LOW_XLM_THRESHOLD = Number(process.env["NEXT_PUBLIC_LOW_XLM_THRESHOLD"] ?? "2");
 
 /** Returns the native balance in XLM, or `0` for an unfunded account. */
 export async function fetchXlmBalance(

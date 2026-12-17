@@ -16,12 +16,15 @@ export const DEFAULT_TOKEN_ID =
   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 export const DEFAULT_BATCH_PAYOUT_ID =
   "CDKJ56S7K7QC4LG6SFF2OGDTG6N4QBCJOVRWHY7MKCWD5JPQ6MDAHRAM";
+/** Below this many XLM, the low-balance warning appears (#400). */
+export const DEFAULT_LOW_XLM_THRESHOLD = 2;
 
 export interface EnvSource {
   NEXT_PUBLIC_RPC_URL?: string;
   NEXT_PUBLIC_TOKEN_ID?: string;
   NEXT_PUBLIC_BATCH_PAYOUT_ID?: string;
   NEXT_PUBLIC_EXPLORER_URL?: string;
+  NEXT_PUBLIC_LOW_XLM_THRESHOLD?: string;
 }
 
 export interface AppEnv {
@@ -30,7 +33,12 @@ export interface AppEnv {
   batchPayoutId: string;
   /** `null` when unset, so the caller can derive it from the RPC URL. */
   explorerUrl: string | null;
+  /** XLM below which the low-balance warning shows. */
+  lowXlmThreshold: number;
 }
+
+/** A non-negative decimal number, such as `2` or `0.5`. */
+const NON_NEGATIVE_DECIMAL = /^\d+(\.\d+)?$/;
 
 /** A Stellar contract address (strkey): `C`, then 55 base32 characters. */
 const CONTRACT_ID = /^C[A-Z2-7]{55}$/;
@@ -49,6 +57,10 @@ function httpUrlProblem(value: string): string | null {
   } catch {
     return "must be an http:// or https:// URL";
   }
+}
+
+function nonNegativeNumberProblem(value: string): string | null {
+  return NON_NEGATIVE_DECIMAL.test(value) ? null : "must be a non-negative number";
 }
 
 function contractIdProblem(value: string): string | null {
@@ -83,6 +95,7 @@ export function parseEnv(source: EnvSource): AppEnv {
   const tokenId = check("NEXT_PUBLIC_TOKEN_ID", contractIdProblem);
   const batchPayoutId = check("NEXT_PUBLIC_BATCH_PAYOUT_ID", contractIdProblem);
   const explorerUrl = check("NEXT_PUBLIC_EXPLORER_URL", httpUrlProblem);
+  const lowXlmThreshold = check("NEXT_PUBLIC_LOW_XLM_THRESHOLD", nonNegativeNumberProblem);
 
   if (problems.length > 0) {
     throw new Error(
@@ -95,5 +108,6 @@ export function parseEnv(source: EnvSource): AppEnv {
     tokenId: tokenId ?? DEFAULT_TOKEN_ID,
     batchPayoutId: batchPayoutId ?? DEFAULT_BATCH_PAYOUT_ID,
     explorerUrl: explorerUrl ?? null,
+    lowXlmThreshold: lowXlmThreshold === undefined ? DEFAULT_LOW_XLM_THRESHOLD : Number(lowXlmThreshold),
   };
 }
