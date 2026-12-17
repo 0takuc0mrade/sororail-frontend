@@ -13,7 +13,7 @@ export type TokenMetadataState =
 
 /** Token `symbol`/`name`/`decimals` for a contract id, read through the shared (cached) token reader. */
 export function useTokenMetadata(tokenId: string | undefined): TokenMetadataState {
-  const { server } = useRpc();
+  const { server, rpcUrl } = useRpc();
   const [state, setState] = useState<TokenMetadataState>(
     tokenId ? { status: "loading" } : { status: "idle" },
   );
@@ -25,7 +25,7 @@ export function useTokenMetadata(tokenId: string | undefined): TokenMetadataStat
     }
     let cancelled = false;
     setState({ status: "loading" });
-    fetchTokenMetadata(tokenId, server).then(
+    fetchTokenMetadata(tokenId, server, rpcUrl).then(
       (metadata) => {
         if (!cancelled) setState({ status: "ready", metadata });
       },
@@ -38,7 +38,7 @@ export function useTokenMetadata(tokenId: string | undefined): TokenMetadataStat
     return () => {
       cancelled = true;
     };
-  }, [tokenId, server]);
+  }, [tokenId, server, rpcUrl]);
 
   return state;
 }

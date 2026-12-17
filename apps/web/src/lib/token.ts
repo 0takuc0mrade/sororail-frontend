@@ -120,14 +120,16 @@ const metadataCache = new Map<string, Promise<TokenMetadata>>();
 
 /**
  * Reads `symbol()`, `name()` and `decimals()` from a token contract, cached per
- * contract id so a page full of amounts in the same token costs one set of
- * reads. A failed read is evicted so it can be retried.
+ * (rpcUrl, tokenId) pair so switching RPC providers never returns stale data
+ * from a different network (#619). A failed read is evicted so it can be retried.
  */
 export function fetchTokenMetadata(
   tokenId: string,
   server: rpc.Server = getDefaultRpc().server,
+  rpcUrl: string = getDefaultRpc().rpcUrl,
 ): Promise<TokenMetadata> {
-  const cached = metadataCache.get(tokenId);
+  const cacheKey = `${rpcUrl}\0${tokenId}`;
+  const cached = metadataCache.get(cacheKey);
   if (cached) return cached;
   const pending = (async () => {
     const [symbol, name, decimals] = await Promise.all([
@@ -141,8 +143,8 @@ export function fetchTokenMetadata(
     }
     return { symbol, name, decimals: d };
   })();
-  metadataCache.set(tokenId, pending);
-  pending.catch(() => metadataCache.delete(tokenId));
+  metadataCache.set(cacheKey, pending);
+  pending.catch(() => metadataCache.delete(cacheKey));
   return pending;
 }
 
