@@ -1,6 +1,6 @@
 ---
 title: Recurring
-description: Pull-based subscriptions — authorize, charge, cancel, the token allowance that caps payments, and why skipped periods are forfeited.
+description: Pull-based subscriptions — authorize, charge, cancel, the cancelled field, the token allowance that caps payments, and why skipped periods are forfeited.
 ---
 
 The recurring contract lets a payee pull a fixed amount from a payer once per

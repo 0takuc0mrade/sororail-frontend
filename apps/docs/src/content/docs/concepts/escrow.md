@@ -1,6 +1,6 @@
 ---
 title: Escrow
-description: States, roles, the dispute/arbiter model and how funds move through an escrow contract.
+description: States, roles, init parameters, the dispute/arbiter model and how funds move through an escrow contract.
 ---
 
 An escrow contract holds funds on behalf of two parties and releases them

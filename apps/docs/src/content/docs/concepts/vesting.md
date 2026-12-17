@@ -1,6 +1,6 @@
 ---
 title: Vesting
-description: How token grants vest over time — cliffs, linear schedules, revocation and claiming.
+description: How token grants vest over time — create, cliffs, linear schedules, remaining, revocation and claiming.
 ---
 
 A vesting grant releases tokens to a beneficiary on a schedule. The grantor
