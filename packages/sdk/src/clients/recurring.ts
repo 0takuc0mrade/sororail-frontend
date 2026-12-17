@@ -96,8 +96,8 @@ export class RecurringClient extends BaseClient {
   }
 
   /** Cancels the authorization immediately. Either party may call. */
-  cancel(): Promise<PreparedCall<void>> {
-    return this.prepare("cancel", [addr(this.options.publicKey!)], asVoid);
+  async cancel(): Promise<PreparedCall<void>> {
+    return this.prepare("cancel", [addr(this.requirePublicKey())], asVoid);
   }
 
   /**
