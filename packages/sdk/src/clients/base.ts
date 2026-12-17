@@ -9,7 +9,12 @@ import {
   type xdr,
 } from "@stellar/stellar-sdk";
 
-import { NetworkError, ValidationError, decodeError } from "../errors/index.js";
+import {
+  NetworkError,
+  ValidationError,
+  decodeError,
+  extractErrorCode,
+} from "../errors/index.js";
 import type { Signer } from "../signers/index.js";
 
 /** The all-zero account. Valid as a simulation source; never a signer (#446). */
@@ -192,8 +197,9 @@ export class PreparedCall<T> {
     const result = this.#parse(retval === undefined ? undefined : scValToNative(retval));
 
     const resources: SimulatedResources = {
-      resourceFee: BigInt(response.minResourceFee ?? "0"),
+      resourceFee: response.transactionData.getResourceFee().toBigInt(),
       minResourceFee: BigInt(response.minResourceFee ?? "0"),
+      footprint: response.transactionData.getFootprint(),
     };
 
     return { result, resources };
@@ -209,11 +215,29 @@ export class PreparedCall<T> {
     signer: Signer,
     options?: { signal?: AbortSignal },
   ): Promise<SentCall<T>> {
+    if (options?.signal?.aborted) {
+      throw new NetworkError(
+        "Transaction was cancelled before it was prepared. Nothing was signed or submitted.",
+      );
+    }
+
     let assembled: Transaction;
     try {
       assembled = await this.#server.prepareTransaction(this.#built);
     } catch (cause) {
-      throw decodeError(cause);
+      if (extractErrorCode(cause) !== undefined) {
+        throw decodeError(cause);
+      }
+      throw new NetworkError(
+        "Could not prepare this transaction: the network did not return a simulation, so nothing was signed or submitted.",
+        { cause },
+      );
+    }
+
+    if (options?.signal?.aborted) {
+      throw new NetworkError(
+        "Transaction was cancelled before signing. Nothing was signed or submitted.",
+      );
     }
 
     const signedXdr = await signer.signTransaction(assembled.toXDR(), {
@@ -223,6 +247,12 @@ export class PreparedCall<T> {
       signedXdr,
       this.#networkPassphrase,
     ) as Transaction;
+
+    if (options?.signal?.aborted) {
+      throw new NetworkError(
+        "Transaction was cancelled before submission. The signed transaction was not sent.",
+      );
+    }
 
     let sent: rpc.Api.SendTransactionResponse;
     try {
@@ -302,6 +332,21 @@ export abstract class BaseClient {
   /** The deployed contract address this client talks to. */
   get contractId(): string {
     return this.options.contractId;
+  }
+
+  /**
+   * Returns the client's `publicKey`, or throws a {@link ValidationError} when
+   * it is missing. Methods that put the caller's address into a call use this
+   * instead of a non-null assertion, so the failure names the cause.
+   */
+  protected requirePublicKey(): string {
+    const { publicKey } = this.options;
+    if (!publicKey) {
+      throw new ValidationError(
+        "This call needs a publicKey, and this client has none. Pass the signer's address when constructing the client.",
+      );
+    }
+    return publicKey;
   }
 
   /**
