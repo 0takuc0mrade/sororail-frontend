@@ -244,6 +244,20 @@ export declare class EscrowClient extends BaseClient {
     state(): Promise<EscrowStateName>;
     /** The full agreement. */
     get(): Promise<Escrow>;
+    /**
+     * Seconds until the deadline, by the ledger clock. Returns `0` once the
+     * deadline has been reached.
+     */
+    timeToDeadline(): Promise<bigint>;
+    /** Whether the escrow can currently be funded. */
+    isFundable(): Promise<boolean>;
+    /** The arbiter, or `null` when the escrow was created without one. */
+    arbiter(): Promise<string | null>;
+    /** The depositor and beneficiary of the agreement. */
+    parties(): Promise<{
+        depositor: string;
+        beneficiary: string;
+    }>;
 }
 
 // ---- src/clients/recurring.d.ts ----
@@ -281,7 +295,31 @@ export declare class RecurringClient extends BaseClient {
         periodSeconds: bigint;
         /** Cap on the number of charges. Omit for open-ended. */
         maxPeriods?: number | null;
+        /**
+         * Ledger timestamp in seconds after which no charge may be taken. Omit for
+         * no expiry.
+         */
+        validUntil?: bigint | null;
     }): Promise<PreparedCall<void>>;
+    /**
+     * Suspends charges until {@link RecurringClient.resume}. Requires the payer's
+     * signature. The allowance and the schedule are left untouched.
+     */
+    pause(): Promise<PreparedCall<void>>;
+    /**
+     * Resumes a paused authorization. Requires the payer's signature. The paused
+     * time is added to the schedule, so the payer is not charged the moment they
+     * resume.
+     */
+    resume(): Promise<PreparedCall<void>>;
+    /**
+     * Changes the amount per period, effective from the next period. Requires the
+     * payer's signature. The period already due keeps the old amount.
+     *
+     * @param newAmount The new amount, in the token's smallest unit. Must be
+     *   greater than zero, and no more than the cap set on the authorization.
+     */
+    updateAmount(newAmount: bigint): Promise<PreparedCall<void>>;
     /**
      * Pulls one period's payment from payer to payee, returning the amount.
      * Callable by the payee.
@@ -884,6 +922,16 @@ export interface Authorization {
     periodsCharged: number;
     nextChargeableAt: bigint;
     cancelled: boolean;
+    /** Ledger timestamp after which no charge may be taken. `null` means no expiry. */
+    validUntil: bigint | null;
+    /** Cap on the amount per period. `null` means no cap. */
+    maxAmount: bigint | null;
+    /** Amount queued by `updateAmount`, applied after the next successful charge. */
+    pendingAmountPerPeriod: bigint | null;
+    /** Cumulative amount pulled across every successful charge. */
+    totalCharged: bigint;
+    /** When the payer paused, if currently paused. `null` means active. */
+    pausedAt: bigint | null;
 }
 /** One line of a batch payout. */
 export interface Payment {
