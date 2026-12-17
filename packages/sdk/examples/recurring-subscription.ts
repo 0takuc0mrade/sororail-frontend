@@ -64,6 +64,7 @@ async function main(): Promise<void> {
   checkEqual(record.maxPeriods, 12, "max periods");
   checkEqual(record.periodsCharged, 0, "periods charged at authorization");
   checkEqual(record.cancelled, false, "cancelled at authorization");
+  checkEqual(record.validUntil, null, "valid until at authorization");
 
   const chargeable = await recurring.isChargeable();
   console.log("chargeable now:", chargeable, "(expected false)");
