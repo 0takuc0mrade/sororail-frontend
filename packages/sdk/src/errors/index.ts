@@ -133,7 +133,7 @@ export function extractErrorCode(input: unknown): number | undefined {
     /Error\(Contract,\s*#(\d+)\)/, // Error(Contract, #42)
     /ContractError\((\d+)\)/, // ContractError(42)
     /"contract_error"\s*:\s*(\d+)/, // JSON-ish
-    /#(\d+)\s*\)?\s*$/, // trailing #42
+    /(?:Error|Contract|failed|error)\s*#(\d+)(?:\s*\)?)?(?:\s|$)/, // contextual #42
   ];
   for (const pattern of patterns) {
     const match = pattern.exec(text);

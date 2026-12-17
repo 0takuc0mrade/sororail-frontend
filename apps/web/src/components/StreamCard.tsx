@@ -1,6 +1,6 @@
 "use client";
 
-import { SigningError, StreamClient } from "@sororail/sdk";
+import { SigningError, StreamClient, toStroops } from "@sororail/sdk";
 import { useEffect, useState } from "react";
 
 import { Confirm } from "@/components/Confirm";
@@ -33,6 +33,7 @@ export function StreamCard({
   const [available, setAvailable] = useState<bigint | null>(null);
   const [pending, setPending] = useState<"withdraw" | "cancel" | "topUp" | "extend" | null>(null);
   const [topUpAmount, setTopUpAmount] = useState("");
+  const [topUpError, setTopUpError] = useState<string | null>(null);
   const [extendDate, setExtendDate] = useState("");
   const [done, setDone] = useState<{ text: string; hash: string } | null>(null);
   const [now, setNow] = useState<bigint>(() => BigInt(Math.floor(Date.now() / 1000)));
@@ -86,9 +87,15 @@ export function StreamCard({
       call = await client.cancel();
       successText = "Stream cancelled.";
     } else if (action === "topUp") {
-      const stroops = BigInt(Math.round(parseFloat(topUpAmount) * 1e7));
-      call = await client.topUp(stroops);
-      successText = "Stream topped up.";
+      try {
+        const stroops = toStroops(topUpAmount, 7);
+        call = await client.topUp(stroops);
+        successText = "Stream topped up.";
+      } catch (err) {
+        throw new Error(
+          err instanceof Error ? err.message : "Invalid amount for top-up"
+        );
+      }
     } else {
       const ts = BigInt(Math.floor(new Date(extendDate).getTime() / 1000));
       call = await client.extend(ts);
@@ -98,6 +105,7 @@ export function StreamCard({
     setDone({ text: successText, hash: sent.hash });
     setPending(null);
     setTopUpAmount("");
+    setTopUpError(null);
     setExtendDate("");
     await refresh();
   });
@@ -285,15 +293,32 @@ export function StreamCard({
                   {
                     label: "Amount (XLM)",
                     value: (
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.0000001"
-                        placeholder="e.g. 10"
-                        value={topUpAmount}
-                        onChange={(e) => setTopUpAmount(e.target.value)}
-                        className="input"
-                      />
+                      <div>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.0000001"
+                          placeholder="e.g. 10"
+                          value={topUpAmount}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            setTopUpAmount(value);
+                            if (value && isNaN(parseFloat(value))) {
+                              setTopUpError("Please enter a valid number");
+                            } else if (parseFloat(value) < 0) {
+                              setTopUpError("Amount must be positive");
+                            } else {
+                              setTopUpError(null);
+                            }
+                          }}
+                          className="input"
+                        />
+                        {topUpError && (
+                          <div className="small" style={{ color: "var(--color-error)" }}>
+                            {topUpError}
+                          </div>
+                        )}
+                      </div>
                     ),
                   },
                   { label: "Contract", value: <Address value={position.contractId} /> },
@@ -301,11 +326,13 @@ export function StreamCard({
                 irreversible="Funds are transferred immediately from your account to the stream contract. The stop time advances by the span they buy at the current rate. The amount must be an exact multiple of the rate per second."
                 confirmLabel="Top up"
                 busy={busy}
+                disabled={!topUpAmount || topUpError !== null}
                 error={actionError ? <ErrorNotice error={actionError} /> : null}
                 onConfirm={() => void run("topUp")}
                 onCancel={() => {
                   setPending(null);
                   setTopUpAmount("");
+                  setTopUpError(null);
                   clearActionError();
                 }}
               />
