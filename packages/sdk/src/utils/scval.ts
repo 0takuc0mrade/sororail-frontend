@@ -41,6 +41,10 @@ export function optionU32(value: number | null | undefined): xdr.ScVal {
   return value == null ? xdr.ScVal.scvVoid() : u32(value);
 }
 
+export function optionU64(value: bigint | null | undefined): xdr.ScVal {
+  return value == null ? xdr.ScVal.scvVoid() : u64(value);
+}
+
 export function vec(values: xdr.ScVal[]): xdr.ScVal {
   return xdr.ScVal.scvVec(values);
 }
