@@ -23,7 +23,7 @@ import {
 import { usePayrollDraft } from "@/lib/payrollDraft";
 import type { AddressBookEntry } from "@/lib/addressBook";
 import { estimatePayrollFee, type PayrollFeeEstimate } from "@/lib/payroll-fee";
-import { fetchTokenDecimals } from "@/lib/token";
+import { fetchTokenMetadata } from "@/lib/token";
 import { useWallet } from "@/lib/wallet";
 
 export const MAX_VISIBLE_VALID_ROWS = 200;
@@ -159,8 +159,8 @@ export function usePayroll() {
     let cancelled = false;
     setDecimals(null);
     setDecimalsError(null);
-    void fetchTokenDecimals(NATIVE_TOKEN, address)
-      .then((value) => {
+    void fetchTokenMetadata(NATIVE_TOKEN)
+      .then(({ decimals: value }) => {
         if (!cancelled) setDecimals(value);
       })
       .catch((error) => {
