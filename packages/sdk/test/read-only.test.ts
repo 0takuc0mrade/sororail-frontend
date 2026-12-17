@@ -75,10 +75,11 @@ describe("read-only calls without a wallet (#446)", () => {
     expect(seen.sources[0]!.sequenceNumber()).toBe("0");
   });
 
-  it("still uses the configured account for reads when one is set", async () => {
+  it("reads with an unfunded publicKey succeed without loading that account (#585)", async () => {
+    // Reads never prepare against the configured account, so an unfunded key costs no getAccount call.
     await client(ACCOUNT).get().catch(() => undefined);
-    expect(seen.getAccount).toEqual([ACCOUNT]);
-    expect(seen.sources[0]!.accountId()).toBe(ACCOUNT);
+    expect(seen.getAccount).toEqual([]);
+    expect(seen.sources[0]!.accountId()).toBe(NULL_ACCOUNT);
   });
 
   it("still refuses to build a write without a publicKey", async () => {

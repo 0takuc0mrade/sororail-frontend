@@ -287,8 +287,12 @@ export abstract class BaseClient {
   protected readonly server: rpc.Server;
   protected readonly contract: Contract;
   protected readonly options: ClientOptions;
-  #accountCache: Map<string, { account: Account; fetchedAt: number }> = new Map();
-  /** Accounts are cached for 5 seconds to amortise batch prepare calls. */
+  /**
+   * Sequence numbers are cached, not Account objects: TransactionBuilder.build()
+   * advances the source account, so a shared Account would drift with every build.
+   */
+  #sequenceCache: Map<string, { sequence: string; fetchedAt: number }> = new Map();
+  /** Sequence numbers are cached for 5 seconds to amortise batch prepare calls. */
   static readonly ACCOUNT_CACHE_TTL_MS = 5_000;
 
   constructor(options: ClientOptions) {
@@ -309,13 +313,13 @@ export abstract class BaseClient {
    * submission to avoid reusing a stale sequence number.
    */
   clearAccountCache(): void {
-    this.#accountCache.clear();
+    this.#sequenceCache.clear();
   }
 
-  async #getAccount(publicKey: string): Promise<Account> {
-    const cached = this.#accountCache.get(publicKey);
+  async #getSequence(publicKey: string): Promise<string> {
+    const cached = this.#sequenceCache.get(publicKey);
     if (cached && Date.now() - cached.fetchedAt < BaseClient.ACCOUNT_CACHE_TTL_MS) {
-      return cached.account;
+      return cached.sequence;
     }
 
     let account: Account;
@@ -328,8 +332,9 @@ export abstract class BaseClient {
       );
     }
 
-    this.#accountCache.set(publicKey, { account, fetchedAt: Date.now() });
-    return account;
+    const sequence = account.sequenceNumber();
+    this.#sequenceCache.set(publicKey, { sequence, fetchedAt: Date.now() });
+    return sequence;
   }
 
   /** Builds a call without simulating or sending it. */
@@ -345,7 +350,9 @@ export abstract class BaseClient {
       );
     }
 
-    return this.#assemble(method, args, parse, await this.#getAccount(publicKey));
+    const sequence = await this.#getSequence(publicKey);
+    // A fresh Account per build: build() advances the source's sequence, and that must not leak into the next build.
+    return this.#assemble(method, args, parse, new Account(publicKey, sequence));
   }
 
   #assemble<T>(
@@ -376,20 +383,18 @@ export abstract class BaseClient {
   /**
    * Builds a call and simulates it immediately. For read-only methods.
    *
-   * Without a `publicKey` the call is simulated from the null account
-   * (`GAAA…WHF`, sequence 0), as stellar-sdk's own contract client does:
-   * simulation never checks the source or its sequence, so a viewer with no
-   * wallet can still read a position. Nothing built this way can be signed
-   * or sent, and writes still require a `publicKey`.
+   * Always simulated from the null account (`GAAA…WHF`, sequence 0), as
+   * stellar-sdk's own contract client does: simulation never checks the source
+   * or its sequence. So a read never loads the account, never calls getAccount,
+   * works for an unfunded `publicKey`, and never advances a sequence number.
+   * Nothing built this way can be signed or sent; writes still require a
+   * `publicKey`.
    */
   protected async read<T>(
     method: string,
     args: xdr.ScVal[],
     parse: (value: unknown) => T,
   ): Promise<T> {
-    const call = this.options.publicKey
-      ? await this.prepare(method, args, parse)
-      : this.#assemble(method, args, parse, new Account(READ_ONLY_SOURCE, "0"));
-    return call.simulate();
+    return this.#assemble(method, args, parse, new Account(READ_ONLY_SOURCE, "0")).simulate();
   }
 }
