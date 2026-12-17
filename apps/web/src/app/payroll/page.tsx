@@ -33,6 +33,10 @@ export default function PayrollPage() {
     total,
     decimals,
     decimalsKnown,
+    balance,
+    balanceError,
+    balanceKnown,
+    shortfall,
     batches,
     preview,
     confirming,
@@ -174,12 +178,31 @@ export default function PayrollPage() {
               type="button"
               className="button--primary"
               onClick={() => setConfirming(true)}
-              disabled={!signer || !decimalsKnown || !batches || valid.length === 0 || invalid.length > 0}
+              disabled={
+                !signer ||
+                !decimalsKnown ||
+                !balanceKnown ||
+                shortfall > 0n ||
+                !batches ||
+                valid.length === 0 ||
+                invalid.length > 0
+              }
             >
               Pay {valid.length || ""}
             </button>
           </div>
         </div>
+
+        {address && balanceError ? (
+          <p className="small text-danger m-0">Could not read your token balance, so this payout is blocked.</p>
+        ) : null}
+        {shortfall > 0n ? (
+          <p className="small text-danger m-0">
+            Insufficient balance: this payout is <Money value={shortfall} decimals={decimals ?? undefined} /> more
+            than your balance of <Money value={balance ?? 0n} decimals={decimals ?? undefined} />. Reduce the amounts or
+            top up the account before paying.
+          </p>
+        ) : null}
 
         <PayrollResults {...payroll} />
       </div>
