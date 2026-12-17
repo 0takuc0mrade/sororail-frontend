@@ -91,6 +91,16 @@ export interface Authorization {
   periodsCharged: number;
   nextChargeableAt: bigint;
   cancelled: boolean;
+  /** Ledger timestamp after which no charge may be taken. `null` means no expiry. */
+  validUntil: bigint | null;
+  /** Cap on the amount per period. `null` means no cap. */
+  maxAmount: bigint | null;
+  /** Amount queued by `updateAmount`, applied after the next successful charge. */
+  pendingAmountPerPeriod: bigint | null;
+  /** Cumulative amount pulled across every successful charge. */
+  totalCharged: bigint;
+  /** When the payer paused, if currently paused. `null` means active. */
+  pausedAt: bigint | null;
 }
 
 /** One line of a batch payout. */
