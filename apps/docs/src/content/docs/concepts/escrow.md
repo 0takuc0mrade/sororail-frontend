@@ -121,6 +121,13 @@ const state = await escrow.state(); // "Created" | "Funded" | ...
 const record = await escrow.get();  // depositor, beneficiary, amount, deadline, ...
 ```
 
+## Other reads
+
+Besides `state()` and `get()`, the escrow exposes `timeToDeadline()` (seconds
+left until the deadline, `0` once it has passed), `isFundable()`, `arbiter()`
+(`null` when there is none) and `parties()`, which returns the depositor and
+beneficiary.
+
 ## Relationship to the contract tests
 
 The acceptance criteria for issue [#449](https://github.com/Sororail/sororail-frontend/issues/449)
