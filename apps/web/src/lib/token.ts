@@ -1,5 +1,6 @@
 import {
   Account,
+  Address,
   BASE_FEE,
   Operation,
   TransactionBuilder,
@@ -45,6 +46,42 @@ export async function fetchTokenDecimals(
     throw new Error(`The token reported an invalid decimals value: ${decimals}.`);
   }
   return decimals;
+}
+
+/**
+ * Reads `balance(holder)` off a token contract, in the token's smallest unit.
+ *
+ * Returned as a `bigint`, the same as every other amount in the payroll flow,
+ * so it can be compared with a total without going through `Number`.
+ */
+export async function fetchTokenBalance(
+  tokenId: string,
+  holder: string,
+  server: rpc.Server = getDefaultRpc().server,
+): Promise<bigint> {
+  const transaction = new TransactionBuilder(new Account(READ_ONLY_SOURCE, "0"), {
+    fee: BASE_FEE,
+    networkPassphrase: NETWORK_PASSPHRASE,
+  })
+    .addOperation(
+      Operation.invokeContractFunction({
+        contract: tokenId,
+        function: "balance",
+        args: [new Address(holder).toScVal()],
+      }),
+    )
+    .setTimeout(30)
+    .build();
+
+  const response = await server.simulateTransaction(transaction);
+  if (!rpc.Api.isSimulationSuccess(response) || !response.result) {
+    throw new Error("Could not read the token balance.");
+  }
+  const balance = scValToNative(response.result.retval);
+  if (typeof balance !== "bigint" || balance < 0n) {
+    throw new Error(`The token reported an invalid balance: ${String(balance)}.`);
+  }
+  return balance;
 }
 
 /** What a token contract says about itself (#411, #412). */

@@ -23,7 +23,7 @@ import {
 import { usePayrollDraft } from "@/lib/payrollDraft";
 import type { AddressBookEntry } from "@/lib/addressBook";
 import { estimatePayrollFee, type PayrollFeeEstimate } from "@/lib/payroll-fee";
-import { fetchTokenDecimals } from "@/lib/token";
+import { fetchTokenBalance, fetchTokenDecimals } from "@/lib/token";
 import { useWallet } from "@/lib/wallet";
 
 export const MAX_VISIBLE_VALID_ROWS = 200;
@@ -60,6 +60,11 @@ export function usePayroll() {
   // this, so nothing can be sent until it is known (#138).
   const [decimals, setDecimals] = useState<number | null>(null);
   const [decimalsError, setDecimalsError] = useState<unknown>(null);
+  // The funder's balance in the payout token. A run larger than this fails part-way
+  // through its batches, so it is read up front and the run is blocked (#606).
+  const [balance, setBalance] = useState<bigint | null>(null);
+  const [balanceError, setBalanceError] = useState<unknown>(null);
+  const [balanceNonce, setBalanceNonce] = useState(0);
   // What the last "Merge duplicates" combined, shown until the CSV is edited (#420).
   const [mergeSummary, setMergeSummary] = useState<MergedAddress[] | null>(null);
   // Per-batch status of the current run, and the run's fixed inputs so a failed
@@ -171,6 +176,24 @@ export function usePayroll() {
     };
   }, [address]);
 
+  // Re-read after every batch settles, so the next run sees what is left.
+  useEffect(() => {
+    if (!address) return;
+    let cancelled = false;
+    setBalance(null);
+    setBalanceError(null);
+    void fetchTokenBalance(NATIVE_TOKEN, address)
+      .then((value) => {
+        if (!cancelled) setBalance(value);
+      })
+      .catch((error) => {
+        if (!cancelled) setBalanceError(error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [address, balanceNonce]);
+
   // Everything below derives from `parsed`, and a payroll can run to thousands
   // of lines, so each value is memoised: a keystroke in the textarea that
   // changes `csv` recomputes them once, and unrelated state changes (busy,
@@ -224,6 +247,9 @@ export function usePayroll() {
   }, [parsed]);
 
   const decimalsKnown = decimals !== null;
+  const balanceKnown = balance !== null;
+  // What the funder is short by for the whole run; zero when it is covered or unknown.
+  const shortfall = balance !== null && total > balance ? total - balance : 0n;
 
   const batches = useMemo(
     () => splitPayrollPayments(payments, cap),
@@ -283,6 +309,16 @@ export function usePayroll() {
           "Cannot send payouts until the contract recipient limit is verified.",
         ),
       );
+      return;
+    }
+    // Block before any batch is signed: a run that exceeds the balance settles
+    // some batches and then fails, leaving the rest unpaid (#606).
+    if (balance === null) {
+      setSendError(new Error("Cannot send payouts until your token balance is read."));
+      return;
+    }
+    if (total > balance) {
+      setSendError(new Error("Your token balance does not cover this payout. Reduce the amounts or top up the account first."));
       return;
     }
     run.current = { batches, sourceCsv: csv, validLines: valid.map((line) => line.line) };
@@ -351,6 +387,7 @@ export function usePayroll() {
       setSendError(error);
     } finally {
       setBusy(false);
+      setBalanceNonce((nonce) => nonce + 1);
     }
   }
 
@@ -393,6 +430,10 @@ export function usePayroll() {
     decimals,
     decimalsKnown,
     decimalsError,
+    balance,
+    balanceError,
+    balanceKnown,
+    shortfall,
     cap,
     capError,
     payments,
