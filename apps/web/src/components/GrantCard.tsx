@@ -112,6 +112,8 @@ export function GrantCard({
         const isBeneficiary = address === g.beneficiary;
         const isGrantor = address === g.grantor;
         const beforeCliff = now < cliffAt;
+        const claimHintId = `grant-claim-hint-${position.contractId}`;
+        const revokeHintId = `grant-revoke-hint-${position.contractId}`;
         return (
           <>
             <PositionRefresh onRefresh={refresh} isRefreshing={isRefreshing} lastUpdatedAt={lastUpdatedAt} />
@@ -194,6 +196,7 @@ export function GrantCard({
                   className="button--primary"
                   disabled={!isBeneficiary || !claimable || claimable <= 0n}
                   aria-disabled={!isBeneficiary || !claimable || claimable <= 0n}
+                  aria-describedby={!isBeneficiary || beforeCliff ? claimHintId : undefined}
                   onClick={() => setPending("claim")}
                 >
                   Claim
@@ -203,19 +206,20 @@ export function GrantCard({
                   className="button--danger"
                   disabled={!isGrantor || !g.revocable || Boolean(g.revokedAt)}
                   aria-disabled={!isGrantor || !g.revocable || Boolean(g.revokedAt)}
+                  aria-describedby={!isGrantor || !g.revocable || g.revokedAt ? revokeHintId : undefined}
                   onClick={() => setPending("revoke")}
                 >
                   Revoke
                 </button>
               </ActionRow>
               {(!isBeneficiary || beforeCliff) && (
-                <div className="small muted">
+                <div id={claimHintId} className="small muted">
                   {!isBeneficiary && "Only the beneficiary can claim."}
                   {isBeneficiary && beforeCliff && "Nothing vests until the cliff."}
                 </div>
               )}
               {(!isGrantor || !g.revocable || g.revokedAt) && (
-                <div className="small muted">
+                <div id={revokeHintId} className="small muted">
                   {!isGrantor && !g.revocable && !g.revokedAt && "Only the grantor can revoke, and this grant was created as non-revocable."}
                   {!isGrantor && g.revocable && !g.revokedAt && "Only the grantor can revoke."}
                   {!g.revocable && isGrantor && !g.revokedAt && "This grant was created as non-revocable."}

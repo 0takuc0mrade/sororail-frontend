@@ -116,6 +116,9 @@ export function StreamCard({
         const isRecipient = address === s.recipient;
         const isSender = address === s.sender;
         const ended = now >= s.stop;
+        const withdrawHintId = `stream-withdraw-hint-${position.contractId}`;
+        const endedHintId = `stream-ended-hint-${position.contractId}`;
+        const cancelHintId = `stream-cancel-hint-${position.contractId}`;
         return (
           <>
             <PositionRefresh onRefresh={refresh} isRefreshing={isRefreshing} lastUpdatedAt={lastUpdatedAt} />
@@ -194,6 +197,7 @@ export function StreamCard({
                   className="button--primary"
                   disabled={!isRecipient || available === null || available <= 0n}
                   aria-disabled={!isRecipient || available === null || available <= 0n}
+                  aria-describedby={!isRecipient || available === null ? withdrawHintId : undefined}
                   onClick={() => setPending("withdraw")}
                 >
                   Withdraw
@@ -202,6 +206,7 @@ export function StreamCard({
                   type="button"
                   disabled={Boolean(s.cancelledAt) || ended}
                   aria-disabled={Boolean(s.cancelledAt) || ended}
+                  aria-describedby={s.cancelledAt || ended ? endedHintId : undefined}
                   onClick={() => setPending("topUp")}
                 >
                   Top up
@@ -210,6 +215,7 @@ export function StreamCard({
                   type="button"
                   disabled={Boolean(s.cancelledAt) || ended}
                   aria-disabled={Boolean(s.cancelledAt) || ended}
+                  aria-describedby={s.cancelledAt || ended ? endedHintId : undefined}
                   onClick={() => setPending("extend")}
                 >
                   Extend
@@ -219,25 +225,26 @@ export function StreamCard({
                   className="button--danger"
                   disabled={!isSender || !s.cancellable || Boolean(s.cancelledAt)}
                   aria-disabled={!isSender || !s.cancellable || Boolean(s.cancelledAt)}
+                  aria-describedby={!isSender || !s.cancellable || s.cancelledAt ? cancelHintId : undefined}
                   onClick={() => setPending("cancel")}
                 >
                   Cancel stream
                 </button>
               </ActionRow>
               {(!isRecipient || available === null) && (
-                <div className="small muted">
+                <div id={withdrawHintId} className="small muted">
                   {!isRecipient && "Only the recipient can withdraw from a stream."}
                   {isRecipient && available === null && "Unable to read balance from chain."}
                 </div>
               )}
               {(s.cancelledAt || ended) && (
-                <div className="small muted">
+                <div id={endedHintId} className="small muted">
                   {s.cancelledAt && "This stream has been cancelled."}
                   {!s.cancelledAt && ended && "This stream has already ended."}
                 </div>
               )}
               {(!isSender || !s.cancellable || s.cancelledAt) && (
-                <div className="small muted">
+                <div id={cancelHintId} className="small muted">
                   {!isSender && !s.cancellable && !s.cancelledAt && "Only the sender can cancel this stream, and it was created as non-cancellable."}
                   {!isSender && s.cancellable && !s.cancelledAt && "Only the sender can cancel this stream."}
                   {!s.cancellable && isSender && !s.cancelledAt && "This stream was created as non-cancellable."}
