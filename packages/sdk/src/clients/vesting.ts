@@ -1,5 +1,5 @@
 import { ValidationError } from "../errors/index.js";
-import type { Grant } from "../types/index.js";
+import type { Checkpoint, Grant } from "../types/index.js";
 import { requirePositive } from "../utils/amounts.js";
 import {
   addr,
@@ -29,6 +29,14 @@ function parseGrant(value: unknown): Grant {
     claimed: asBigInt(raw["claimed"], "claimed"),
     returned: asBigInt(raw["returned"], "returned"),
     revokedAt: asOptional(raw["revoked_at"], (v) => asBigInt(v, "revoked_at")),
+  };
+}
+
+function parseCheckpoint(value: unknown): Checkpoint {
+  const raw = asRecord(value, "Checkpoint");
+  return {
+    at: asBigInt(raw["at"], "at"),
+    vested: asBigInt(raw["vested"], "vested"),
   };
 }
 
@@ -92,6 +100,15 @@ export class VestingClient extends BaseClient {
   }
 
   /**
+   * Claims a specific amount of what is claimable, returning the amount taken.
+   * Rejects non-positive amounts locally.
+   */
+  claimAmount(amount: bigint): Promise<PreparedCall<bigint>> {
+    requirePositive(amount, "claim amount");
+    return this.prepare("claim_amount", [i128(amount)], parseAmount);
+  }
+
+  /**
    * Reclaims the unvested portion for the grantor, returning the amount
    * returned. Vesting freezes here; whatever had vested stays claimable.
    */
@@ -112,6 +129,53 @@ export class VestingClient extends BaseClient {
   /** What the contract still holds for this grant. */
   remaining(): Promise<bigint> {
     return this.read("remaining", [], parseAmount);
+  }
+
+  /**
+   * Hands the beneficiary role to `newBeneficiary`. Refused on a revoked grant.
+   * The new beneficiary must differ from the old one and from the grantor.
+   * Pass the known values to reject those cases locally.
+   */
+  transferBeneficiary(
+    newBeneficiary: string,
+    known?: { beneficiary?: string; grantor?: string },
+  ): Promise<PreparedCall<void>> {
+    if (
+      (known?.beneficiary !== undefined && known.beneficiary === newBeneficiary) ||
+      (known?.grantor !== undefined && known.grantor === newBeneficiary)
+    ) {
+      throw new ValidationError(
+        "The new beneficiary must differ from the current beneficiary and the grantor.",
+      );
+    }
+    return this.prepare("transfer_beneficiary", [addr(newBeneficiary)], asVoid);
+  }
+
+  /** Unvested as of `at` (a ledger timestamp), whether claimed or not. */
+  unvested(at: bigint): Promise<bigint> {
+    return this.read("unvested", [u64(at)], parseAmount);
+  }
+
+  /** Percentage of the total vested as of `at`, in basis points (0-10000). */
+  percentVestedBps(at: bigint): Promise<bigint> {
+    return this.read("percent_vested_bps", [u64(at)], parseAmount);
+  }
+
+  /** The next unlock time after `at`, or `null` once fully vested. */
+  nextUnlockAt(at: bigint): Promise<bigint | null> {
+    return this.read("next_unlock_at", [u64(at)], (value) =>
+      asOptional(value, (v) => asBigInt(v, "next_unlock_at")),
+    );
+  }
+
+  /** The schedule as checkpoints in ascending time order, as created. */
+  schedule(): Promise<Checkpoint[]> {
+    return this.read("schedule", [], (value) => {
+      if (!Array.isArray(value)) {
+        throw new Error("Expected an array of checkpoints from schedule");
+      }
+      return value.map(parseCheckpoint);
+    });
   }
 
   /** The full grant record. */

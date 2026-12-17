@@ -79,6 +79,12 @@ export interface Grant {
   revokedAt: bigint | null;
 }
 
+/** One corner of a vesting schedule: total vested as of `at`. */
+export interface Checkpoint {
+  at: bigint;
+  vested: bigint;
+}
+
 /** A recurring pull authorization. */
 export interface Authorization {
   payer: string;
