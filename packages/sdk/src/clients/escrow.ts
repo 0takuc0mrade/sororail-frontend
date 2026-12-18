@@ -181,6 +181,26 @@ export class EscrowClient extends BaseClient {
     return this.prepare('resolve_timeout', [addr(resolvedCaller)], asVoid);
   }
 
+  /**
+   * Extends the deadline. The contract requires authorization from **both**
+   * the depositor and the beneficiary, which a single `signAndSend` cannot
+   * provide on its own — one of them is the transaction's source account (and
+   * so is covered by the normal transaction signature), but the other party's
+   * address-scoped authorization entry must be added separately before the
+   * call is sent. See {@link PreparedCall.addAuthorization} and
+   * `examples/escrow-extend-deadline.ts` for the full two-signer flow:
+   *
+   * ```ts
+   * const call = await escrow.extendDeadline(newDeadline);
+   * // The signer for whichever party is NOT the transaction source.
+   * await call.addAuthorization(otherPartySigner);
+   * await call.signAndSend(depositorSigner);
+   * ```
+   */
+  extendDeadline(newDeadline: bigint): Promise<PreparedCall<void>> {
+    return this.prepare('extend_deadline', [u64(newDeadline)], asVoid);
+  }
+
   /** The current lifecycle position. */
   state(): Promise<EscrowStateName> {
     return this.read('state', [], parseState);

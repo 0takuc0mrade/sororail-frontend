@@ -1,4 +1,4 @@
-import { Address, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import { Address, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EscrowClient } from '../src/clients/escrow.js';
@@ -281,5 +281,25 @@ describe('EscrowClient.resolveTimeout', () => {
     const client = new EscrowClient({ ...clientOptions, publicKey: undefined });
     expect(() => client.resolveTimeout()).toThrow(ValidationError);
     expect(() => client.resolveTimeout()).toThrow(/caller/);
+  });
+});
+
+describe('EscrowClient.extendDeadline', () => {
+  beforeEach(() => {
+    mockRpc();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('encodes the new deadline as a u64 argument', async () => {
+    const newDeadline = 2_000_000_000n;
+
+    const call = await new EscrowClient(clientOptions).extendDeadline(newDeadline);
+
+    const invocation = contractInvocation(call);
+    expect(invocation.functionName.toString()).toBe('extend_deadline');
+    expect(invocation.args).toHaveLength(1);
+    expect(scValToNative(invocation.args[0]!)).toBe(newDeadline);
   });
 });

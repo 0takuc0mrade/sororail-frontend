@@ -1,19 +1,21 @@
 import {
   Account,
+  Address,
   BASE_FEE,
   Contract,
   TransactionBuilder,
+  authorizeEntry,
   rpc,
   scValToNative,
+  xdr,
   type Transaction,
-  type xdr,
-} from "@stellar/stellar-sdk";
+} from '@stellar/stellar-sdk';
 
-import { NetworkError, ValidationError, decodeError } from "../errors/index.js";
-import type { Signer } from "../signers/index.js";
+import { NetworkError, ValidationError, decodeError } from '../errors/index.js';
+import type { AuthEntrySigner, Signer } from '../signers/index.js';
 
 /** The all-zero account. Valid as a simulation source; never a signer (#446). */
-const READ_ONLY_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+const READ_ONLY_SOURCE = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 
 /** Connection and contract details every client needs. */
 export interface ClientOptions {
@@ -97,6 +99,13 @@ export class PreparedCall<T> {
   readonly #networkPassphrase: string;
   readonly #pollAttempts: number;
   readonly #pollIntervalMs: number;
+  /**
+   * Set once {@link addAuthorization} has signed at least one entry.
+   * `signAndSend` must reuse this exact assembly rather than re-preparing —
+   * a fresh simulation would hand back that entry unsigned again and
+   * silently discard the signature.
+   */
+  #authorized: Transaction | null = null;
 
   constructor(args: {
     server: rpc.Server;
@@ -132,9 +141,9 @@ export class PreparedCall<T> {
       response = await this.#server.simulateTransaction(this.#built);
     } catch (cause) {
       if (options?.signal?.aborted) {
-        throw new NetworkError("Simulation was cancelled.", { cause });
+        throw new NetworkError('Simulation was cancelled.', { cause });
       }
-      throw new NetworkError("Could not reach the network to simulate this call.", {
+      throw new NetworkError('Could not reach the network to simulate this call.', {
         cause,
       });
     }
@@ -146,8 +155,8 @@ export class PreparedCall<T> {
     }
     if (!rpc.Api.isSimulationSuccess(response)) {
       throw new NetworkError(
-        "The simulation did not complete. The network may be restoring archived state.",
-        { cause: response },
+        'The simulation did not complete. The network may be restoring archived state.',
+        { cause: response }
       );
     }
 
@@ -169,9 +178,9 @@ export class PreparedCall<T> {
       response = await this.#server.simulateTransaction(this.#built);
     } catch (cause) {
       if (options?.signal?.aborted) {
-        throw new NetworkError("Simulation was cancelled.", { cause });
+        throw new NetworkError('Simulation was cancelled.', { cause });
       }
-      throw new NetworkError("Could not reach the network to simulate this call.", {
+      throw new NetworkError('Could not reach the network to simulate this call.', {
         cause,
       });
     }
@@ -183,8 +192,8 @@ export class PreparedCall<T> {
     }
     if (!rpc.Api.isSimulationSuccess(response)) {
       throw new NetworkError(
-        "The simulation did not complete. The network may be restoring archived state.",
-        { cause: response },
+        'The simulation did not complete. The network may be restoring archived state.',
+        { cause: response }
       );
     }
 
@@ -192,11 +201,144 @@ export class PreparedCall<T> {
     const result = this.#parse(retval === undefined ? undefined : scValToNative(retval));
 
     const resources: SimulatedResources = {
-      resourceFee: BigInt(response.minResourceFee ?? "0"),
-      minResourceFee: BigInt(response.minResourceFee ?? "0"),
+      resourceFee: BigInt(response.minResourceFee ?? '0'),
+      minResourceFee: BigInt(response.minResourceFee ?? '0'),
     };
 
     return { result, resources };
+  }
+
+  /**
+   * Adds one party's signature to a Soroban authorization entry this call
+   * needs from an address *other than* the transaction's own source account
+   * — for example `EscrowClient.extendDeadline`, which `require_auth`s both
+   * the depositor and the beneficiary. Call it once per such address, before
+   * `signAndSend`. The source account's own authorization is still covered
+   * by the ordinary transaction signature in `signAndSend` — never call this
+   * for that address.
+   *
+   * @param signer Signs for `signer.publicKey`, which must match one of the
+   *   entries the simulation says this call needs authorized.
+   * @param options.validUntilLedgerSeq How long the signature stays valid.
+   *   Defaults to roughly 10 minutes (120 ledgers) past the latest ledger.
+   */
+  async addAuthorization(
+    signer: AuthEntrySigner,
+    options?: { validUntilLedgerSeq?: number }
+  ): Promise<void> {
+    const base = this.#authorized ?? this.#built;
+    let simulated: rpc.Api.SimulateTransactionResponse;
+    try {
+      simulated = await this.#server.simulateTransaction(base);
+    } catch (cause) {
+      throw new NetworkError('Could not reach the network to simulate this call.', {
+        cause,
+      });
+    }
+    if (rpc.Api.isSimulationError(simulated)) {
+      throw decodeError(simulated.error, { cause: simulated });
+    }
+    if (!rpc.Api.isSimulationSuccess(simulated)) {
+      throw new NetworkError(
+        'The simulation did not complete. The network may be restoring archived state.',
+        { cause: simulated }
+      );
+    }
+
+    let assembled: Transaction;
+    try {
+      assembled = rpc.assembleTransaction(base, simulated).build();
+    } catch (cause) {
+      throw decodeError(cause);
+    }
+
+    const operation = assembled.operations[0];
+    if (!operation || operation.type !== 'invokeHostFunction') {
+      throw new ValidationError(
+        'This call has no contract invocation to attach an authorization entry to.'
+      );
+    }
+    const entries = operation.auth ?? [];
+    const index = entries.findIndex((entry) => {
+      const credentials = entry.credentials;
+      let address: xdr.ScAddress;
+      if (credentials.type === 'sorobanCredentialsAddress') {
+        address = credentials.address.address;
+      } else if (credentials.type === 'sorobanCredentialsAddressV2') {
+        address = credentials.addressV2.address;
+      } else {
+        return false;
+      }
+      return Address.fromScAddress(address).toString() === signer.publicKey;
+    });
+    if (index === -1) {
+      throw new ValidationError(
+        `No authorization entry for ${signer.publicKey} was found on this call. Either it does not require that address's authorization, or it has already been signed.`
+      );
+    }
+
+    let validUntilLedgerSeq = options?.validUntilLedgerSeq;
+    if (validUntilLedgerSeq === undefined) {
+      const latest = await this.#server.getLatestLedger();
+      validUntilLedgerSeq = latest.sequence + 120;
+    }
+
+    const signedEntry = await authorizeEntry(
+      entries[index]!,
+      async (preimage: xdr.HashIdPreimage) => {
+        const signatureB64 = await signer.signAuthEntry(preimage.toXDR('base64'), {
+          networkPassphrase: this.#networkPassphrase,
+        });
+        return Buffer.from(signatureB64, 'base64');
+      },
+      validUntilLedgerSeq,
+      this.#networkPassphrase
+    );
+    const signedEntries = entries.slice();
+    signedEntries[index] = signedEntry;
+
+    const envelope = assembled.toEnvelope();
+    if (envelope.type !== 'envelopeTypeTx') {
+      throw new ValidationError(
+        'Only a standard (non-fee-bump) transaction can carry a Soroban authorization entry.'
+      );
+    }
+    const tx = envelope.v1.tx;
+    const op = tx.operations[0]!;
+    if (op.body.type !== 'invokeHostFunction') {
+      throw new ValidationError(
+        'This call has no contract invocation to attach an authorization entry to.'
+      );
+    }
+    const newOperations = tx.operations.slice();
+    newOperations[0] = new xdr.Operation({
+      sourceAccount: op.sourceAccount,
+      body: xdr.OperationBody.invokeHostFunction(
+        new xdr.InvokeHostFunctionOp({
+          hostFunction: op.body.invokeHostFunctionOp.hostFunction,
+          auth: signedEntries,
+        })
+      ),
+    });
+    const newTx = new xdr.Transaction({
+      sourceAccount: tx.sourceAccount,
+      fee: tx.fee,
+      seqNum: tx.seqNum,
+      cond: tx.cond,
+      memo: tx.memo,
+      operations: newOperations,
+      ext: tx.ext,
+    });
+    const newEnvelope = xdr.TransactionEnvelope.envelopeTypeTx(
+      new xdr.TransactionV1Envelope({
+        tx: newTx,
+        signatures: envelope.v1.signatures,
+      })
+    );
+    this.#authorized = TransactionBuilder.fromXDR(
+      newEnvelope.toXDR('base64'),
+      this.#networkPassphrase
+    ) as Transaction;
   }
 
   /**
@@ -205,36 +347,37 @@ export class PreparedCall<T> {
    * The simulation runs first so that a doomed transaction is rejected before
    * the user is prompted.
    */
-  async signAndSend(
-    signer: Signer,
-    options?: { signal?: AbortSignal },
-  ): Promise<SentCall<T>> {
+  async signAndSend(signer: Signer, options?: { signal?: AbortSignal }): Promise<SentCall<T>> {
     let assembled: Transaction;
-    try {
-      assembled = await this.#server.prepareTransaction(this.#built);
-    } catch (cause) {
-      throw decodeError(cause);
+    if (this.#authorized) {
+      // A prior addAuthorization() already simulated, assembled, and signed
+      // an entry onto this exact transaction. Re-preparing now would
+      // re-simulate from scratch and hand back that entry unsigned again.
+      assembled = this.#authorized;
+    } else {
+      try {
+        assembled = await this.#server.prepareTransaction(this.#built);
+      } catch (cause) {
+        throw decodeError(cause);
+      }
     }
 
     const signedXdr = await signer.signTransaction(assembled.toXDR(), {
       networkPassphrase: this.#networkPassphrase,
     });
-    const signed = TransactionBuilder.fromXDR(
-      signedXdr,
-      this.#networkPassphrase,
-    ) as Transaction;
+    const signed = TransactionBuilder.fromXDR(signedXdr, this.#networkPassphrase) as Transaction;
 
     let sent: rpc.Api.SendTransactionResponse;
     try {
       sent = await this.#server.sendTransaction(signed);
     } catch (cause) {
       if (options?.signal?.aborted) {
-        throw new NetworkError("Transaction submission was cancelled.", { cause });
+        throw new NetworkError('Transaction submission was cancelled.', { cause });
       }
-      throw new NetworkError("Could not submit the transaction.", { cause });
+      throw new NetworkError('Could not submit the transaction.', { cause });
     }
-    if (sent.status === "ERROR") {
-      throw decodeError(sent.errorResult ?? "The network rejected the transaction.", {
+    if (sent.status === 'ERROR') {
+      throw decodeError(sent.errorResult ?? 'The network rejected the transaction.', {
         cause: sent,
       });
     }
@@ -255,29 +398,28 @@ export class PreparedCall<T> {
       if (signal?.aborted) {
         throw new NetworkError(
           `The transaction was submitted (${hash}) but confirmation was cancelled. It may still have succeeded — check the hash before retrying.`,
-          { cause },
+          { cause }
         );
       }
       throw new NetworkError(
         `The transaction was submitted (${hash}) but its result could not be read back. It may still have succeeded — check the hash before retrying.`,
-        { cause },
+        { cause }
       );
     }
 
-    if (response.status === "SUCCESS") {
+    if (response.status === 'SUCCESS') {
       const retval = response.returnValue;
       return this.#parse(retval === undefined ? undefined : scValToNative(retval));
     }
-    if (response.status === "NOT_FOUND") {
+    if (response.status === 'NOT_FOUND') {
       throw new NetworkError(
         `The transaction (${hash}) was not visible on the network in time. It may still land — check the hash before retrying.`,
-        { cause: response },
+        { cause: response }
       );
     }
     throw decodeError(
-      (response as { resultXdr?: unknown }).resultXdr ??
-        `Transaction ${hash} failed.`,
-      { cause: response },
+      (response as { resultXdr?: unknown }).resultXdr ?? `Transaction ${hash} failed.`,
+      { cause: response }
     );
   }
 }
@@ -328,7 +470,7 @@ export abstract class BaseClient {
     } catch (cause) {
       throw new NetworkError(
         `Could not load account ${publicKey}. On testnet an account must be funded by friendbot before it can be used.`,
-        { cause },
+        { cause }
       );
     }
 
@@ -341,12 +483,12 @@ export abstract class BaseClient {
   protected async prepare<T>(
     method: string,
     args: xdr.ScVal[],
-    parse: (value: unknown) => T,
+    parse: (value: unknown) => T
   ): Promise<PreparedCall<T>> {
     const { publicKey } = this.options;
     if (!publicKey) {
       throw new ValidationError(
-        "This client has no publicKey, so it cannot build a transaction. Pass one when constructing the client — the signer's address is the usual choice.",
+        "This client has no publicKey, so it cannot build a transaction. Pass one when constructing the client — the signer's address is the usual choice."
       );
     }
 
@@ -359,7 +501,7 @@ export abstract class BaseClient {
     method: string,
     args: xdr.ScVal[],
     parse: (value: unknown) => T,
-    source: Account,
+    source: Account
   ): PreparedCall<T> {
     const { networkPassphrase } = this.options;
     const built = new TransactionBuilder(source, {
@@ -375,8 +517,12 @@ export abstract class BaseClient {
       built,
       parse,
       networkPassphrase,
-      ...(this.options.pollAttempts !== undefined ? { pollAttempts: this.options.pollAttempts } : {}),
-      ...(this.options.pollIntervalMs !== undefined ? { pollIntervalMs: this.options.pollIntervalMs } : {}),
+      ...(this.options.pollAttempts !== undefined
+        ? { pollAttempts: this.options.pollAttempts }
+        : {}),
+      ...(this.options.pollIntervalMs !== undefined
+        ? { pollIntervalMs: this.options.pollIntervalMs }
+        : {}),
     });
   }
 
@@ -393,8 +539,8 @@ export abstract class BaseClient {
   protected async read<T>(
     method: string,
     args: xdr.ScVal[],
-    parse: (value: unknown) => T,
+    parse: (value: unknown) => T
   ): Promise<T> {
-    return this.#assemble(method, args, parse, new Account(READ_ONLY_SOURCE, "0")).simulate();
+    return this.#assemble(method, args, parse, new Account(READ_ONLY_SOURCE, '0')).simulate();
   }
 }
