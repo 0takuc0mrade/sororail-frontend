@@ -23,9 +23,9 @@ export type EscrowStateName = keyof typeof EscrowState;
 
 /** States from which no further transition is possible. */
 export const terminalEscrowStates: readonly EscrowStateName[] = [
-  "Released",
-  "Refunded",
-  "Resolved",
+  'Released',
+  'Refunded',
+  'Resolved',
 ];
 
 export function isTerminalEscrowState(state: EscrowStateName): boolean {
@@ -43,6 +43,22 @@ export interface Escrow {
   /** Ledger timestamp after which the depositor may unilaterally refund. */
   deadline: bigint;
   state: EscrowStateName;
+  /**
+   * Ledger timestamp after which a disputed escrow may be resolved by either
+   * party via {@link EscrowClient.resolveTimeout}, without waiting on the
+   * arbiter.
+   */
+  disputeTimeout: bigint;
+  /** Optional off-chain reference or memo attached at `init`. `null` if none was given. */
+  reference: string | null;
+  /** The arbiter's cut of a `resolve`d split, in basis points (0-10000). */
+  arbiterFeeBps: number;
+  /** When `dispute` was called. `null` if the escrow was never disputed. */
+  disputedAt: bigint | null;
+  /** When the escrow was created (`init`). */
+  createdAt: bigint;
+  /** When `fund` succeeded. `null` if not yet funded. */
+  fundedAt: bigint | null;
 }
 
 /** A payment stream. */
