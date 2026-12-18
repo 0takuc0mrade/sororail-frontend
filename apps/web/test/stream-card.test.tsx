@@ -12,6 +12,7 @@ const RECIPIENT = "GCKFBEIYTKP5RDBQMUQ5G5NB5Z7F6T5XHKXVZX4MKZVNQPRJVKQKJT3L";
 
 let walletAddress: string | null = RECIPIENT;
 let card: { data: Record<string, unknown> | null; loadError: unknown; isLoading: boolean };
+let tokenMetadataState: Record<string, unknown> = { status: "idle" };
 
 vi.mock("@sororail/sdk", () => {
   class StreamClient {}
@@ -21,6 +22,10 @@ vi.mock("@sororail/sdk", () => {
 
 vi.mock("@/lib/wallet", () => ({
   useWallet: () => ({ address: walletAddress, signer: {} }),
+}));
+
+vi.mock("@/hooks/useTokenMetadata", () => ({
+  useTokenMetadata: () => tokenMetadataState,
 }));
 
 vi.mock("@/hooks/usePositionCard", () => ({
@@ -49,6 +54,7 @@ beforeEach(() => {
       ratePerSecond: 1n,
       deposited: 1_000n,
       withdrawn: 0n,
+      token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
       start: 0n,
       stop: 9_999_999_999n,
       cancellable: true,
@@ -57,6 +63,7 @@ beforeEach(() => {
     loadError: null,
     isLoading: false,
   };
+  tokenMetadataState = { status: "idle" };
 });
 
 afterEach(() => {
@@ -101,6 +108,37 @@ describe("StreamCard (#439)", () => {
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Top up" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Extend" })).toBeDisabled();
+  });
+
+  it("allows Top up and Extend only for the sender (#599)", () => {
+    walletAddress = RECIPIENT;
+    const { rerender } = render(<StreamCard position={position} />);
+    expect(screen.getByRole("button", { name: "Top up" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Extend" })).toBeDisabled();
+    expect(screen.getByText("Only the sender can top up or extend this stream.")).toBeInTheDocument();
+
+    const thirdParty = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+    walletAddress = thirdParty;
+    rerender(<StreamCard position={position} />);
+    expect(screen.getByRole("button", { name: "Top up" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Extend" })).toBeDisabled();
+  });
+
+  it("uses a custom token symbol and decimals (#600, #601)", () => {
+    tokenMetadataState = {
+      status: "ready",
+      metadata: { symbol: "USDC", name: "USD Coin", decimals: 6 },
+    };
+    card.data = {
+      ...card.data,
+      token: "CUSDCXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      deposited: 1_500_000n,
+      withdrawn: 250_000n,
+      ratePerSecond: 1_000n,
+    };
+    render(<StreamCard position={position} />);
+    expect(screen.getAllByText("USDC").length).toBeGreaterThan(0);
+    expect(screen.getByText("1.500000")).toBeInTheDocument();
   });
 
   it("validates top-up amount input before enabling confirm (#598)", () => {

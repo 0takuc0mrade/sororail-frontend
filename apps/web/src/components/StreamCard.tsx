@@ -14,10 +14,12 @@ import { AccrualChart } from "@/components/AccrualChart";
 import { Schedule } from "@/components/Schedule";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { usePositionCard } from "@/hooks/usePositionCard";
+import { useTokenMetadata } from "@/hooks/useTokenMetadata";
 import { streamStatus, type PositionStatus } from "@/lib/position-status";
 import type { Position } from "@/lib/positions";
 import { useWallet } from "@/lib/wallet";
 import { trackSubmit } from "@/lib/session-activity";
+import { NATIVE_TOKEN } from "@/lib/network";
 
 /** One tracked stream: schedule, balances and its actions (moved from `streams/page.tsx`, #439). */
 export function StreamCard({
@@ -43,6 +45,9 @@ export function StreamCard({
     StreamClient,
     position,
     address,
+  );
+  const tokenMetadata = useTokenMetadata(
+    stream && stream.token !== NATIVE_TOKEN ? stream.token : undefined,
   );
 
   // Read balance separately after stream data loads
@@ -89,7 +94,9 @@ export function StreamCard({
       successText = "Stream cancelled.";
     } else if (action === "topUp") {
       try {
-        const stroops = toStroops(topUpAmount, 7);
+        const decimals =
+          tokenMetadata.status === "ready" ? tokenMetadata.metadata.decimals : 7;
+        const stroops = toStroops(topUpAmount, decimals);
         call = await client.topUp(stroops);
         successText = "Stream topped up.";
       } catch (err) {
@@ -149,9 +156,19 @@ export function StreamCard({
         const isRecipient = address === s.recipient;
         const isSender = address === s.sender;
         const ended = now >= s.stop;
+        const isCustomToken = s.token !== NATIVE_TOKEN;
+        const decimals =
+          isCustomToken && tokenMetadata.status === "ready"
+            ? tokenMetadata.metadata.decimals
+            : 7;
+        const symbol =
+          isCustomToken && tokenMetadata.status === "ready"
+            ? tokenMetadata.metadata.symbol
+            : "XLM";
         const withdrawHintId = `stream-withdraw-hint-${position.contractId}`;
         const endedHintId = `stream-ended-hint-${position.contractId}`;
         const cancelHintId = `stream-cancel-hint-${position.contractId}`;
+        const senderHintId = `stream-sender-hint-${position.contractId}`;
         return (
           <>
             <PositionRefresh onRefresh={refresh} isRefreshing={isRefreshing} lastUpdatedAt={lastUpdatedAt} />
@@ -192,13 +209,18 @@ export function StreamCard({
 
             <div className="grid">
               <Figure label="Rate">
-                <Money value={s.ratePerSecond} unit="XLM/s" />
+                <Money
+                  value={s.ratePerSecond}
+                  unit={isCustomToken ? `${symbol}/s` : "XLM/s"}
+                  decimals={decimals}
+                  token={isCustomToken ? s.token : undefined}
+                />
               </Figure>
               <Figure label="Deposited">
-                <Money value={s.deposited} />
+                <Money value={s.deposited} decimals={decimals} token={isCustomToken ? s.token : undefined} />
               </Figure>
               <Figure label="Withdrawn">
-                <Money value={s.withdrawn} direction="outgoing" />
+                <Money value={s.withdrawn} direction="outgoing" decimals={decimals} token={isCustomToken ? s.token : undefined} />
               </Figure>
               <Figure label="Available to recipient">
                 {available === null ? (
@@ -237,18 +259,18 @@ export function StreamCard({
                 </button>
                 <button
                   type="button"
-                  disabled={Boolean(s.cancelledAt) || ended}
-                  aria-disabled={Boolean(s.cancelledAt) || ended}
-                  aria-describedby={s.cancelledAt || ended ? endedHintId : undefined}
+                  disabled={!isSender || Boolean(s.cancelledAt) || ended}
+                  aria-disabled={!isSender || Boolean(s.cancelledAt) || ended}
+                  aria-describedby={!isSender ? senderHintId : s.cancelledAt || ended ? endedHintId : undefined}
                   onClick={() => setPending("topUp")}
                 >
                   Top up
                 </button>
                 <button
                   type="button"
-                  disabled={Boolean(s.cancelledAt) || ended}
-                  aria-disabled={Boolean(s.cancelledAt) || ended}
-                  aria-describedby={s.cancelledAt || ended ? endedHintId : undefined}
+                  disabled={!isSender || Boolean(s.cancelledAt) || ended}
+                  aria-disabled={!isSender || Boolean(s.cancelledAt) || ended}
+                  aria-describedby={!isSender ? senderHintId : s.cancelledAt || ended ? endedHintId : undefined}
                   onClick={() => {
                     setExtendError(null);
                     setPending("extend");
@@ -277,6 +299,11 @@ export function StreamCard({
                 <div id={endedHintId} className="small muted">
                   {s.cancelledAt && "This stream has been cancelled."}
                   {!s.cancelledAt && ended && "This stream has already ended."}
+                </div>
+              )}
+              {!isSender && (
+                <div id={senderHintId} className="small muted">
+                  Only the sender can top up or extend this stream.
                 </div>
               )}
               {(!isSender || !s.cancellable || s.cancelledAt) && (
@@ -319,7 +346,7 @@ export function StreamCard({
                 title="Top up this stream"
                 lines={[
                   {
-                    label: "Amount (XLM)",
+                    label: `Amount (${symbol})`,
                     value: (
                       <div>
                         <input
