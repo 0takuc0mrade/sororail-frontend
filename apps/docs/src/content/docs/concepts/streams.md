@@ -148,3 +148,7 @@ against the current client API (`pnpm --filter @sororail/sdk typecheck:examples`
 and runs against a live testnet deployment on the scheduled integration job, so
 a renamed or removed method fails there rather than going stale here. See
 [Amounts](../amounts/) for how stroops relate to the token amounts users see.
+
+## Withdraw to another address and third-party top-ups
+
+`StreamClient.withdrawTo(destination, amount?)` withdraws accrued funds to an address other than the recipient. The recipient must still authorize the call. `StreamClient.topUpFrom(funder, amount)` adds funds paid by `funder`. Funding confers no rights over the stream: a cancel still refunds the sender. Both reject non-positive amounts before any RPC call.

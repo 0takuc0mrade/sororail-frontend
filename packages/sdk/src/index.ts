@@ -100,6 +100,7 @@ export {
 } from "./types/index.js";
 export type {
   Authorization,
+  EqualSplitReceipt,
   Escrow,
   EscrowStateName,
   Grant,

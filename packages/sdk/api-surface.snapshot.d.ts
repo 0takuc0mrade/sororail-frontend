@@ -139,7 +139,7 @@ export declare abstract class BaseClient {
 }
 
 // ---- src/clients/batchPayout.d.ts ----
-import type { Payment, Receipt } from "../types/index.js";
+import type { EqualSplitReceipt, Payment, Receipt } from "../types/index.js";
 import { BaseClient, type PreparedCall } from "./base.js";
 /**
  * Batch payout: one transaction, many recipients.
@@ -172,13 +172,43 @@ export declare class BatchPayoutClient extends BaseClient {
         amountEach: bigint;
     }): Promise<PreparedCall<Receipt>>;
     /**
+     * Splits `total` equally across recipients, paying any remainder (the dust)
+     * to the last recipient so the payouts sum to exactly `total`.
+     *
+     * Returns an {@link EqualSplitReceipt} showing `amountEach` and `dust`, so
+     * the split can be audited. Takes the same optional `onlyEoa` and `memo` as
+     * `execute`.
+     */
+    executeEqualSplit(args: {
+        funder: string;
+        token: string;
+        recipients: readonly string[];
+        total: bigint;
+        onlyEoa?: boolean;
+        memo?: Uint8Array | null;
+    }): Promise<PreparedCall<EqualSplitReceipt>>;
+    /**
+     * Totals an equal split without moving anything, as
+     * {@link BatchPayoutClient.executeEqualSplit} would. `memo` is always `null`
+     * here because a preview takes none.
+     */
+    previewEqual(args: {
+        recipients: readonly string[];
+        total: bigint;
+        onlyEoa?: boolean;
+    }): Promise<EqualSplitReceipt>;
+    /**
      * Totals and validates a batch without moving anything.
      *
      * Runs exactly the checks `execute` does, so a preview that succeeds means
-     * the batch will not be rejected for size, an invalid amount, or an
-     * overflowing total. Show this before asking for a signature.
+     * the batch will not be rejected for size, an invalid amount, an
+     * overflowing total, or (when `onlyEoa` is set) a smart-contract recipient.
+     * Show this before asking for a signature.
+     *
+     * `onlyEoa` defaults to `false`, matching `execute`. The contract requires
+     * the flag, so it is always sent (#572).
      */
-    preview(recipients: readonly Payment[]): Promise<Receipt>;
+    preview(recipients: readonly Payment[], onlyEoa?: boolean): Promise<Receipt>;
     /**
      * The maximum recipients one batch may contain.
      *
@@ -376,6 +406,14 @@ export declare class StreamClient extends BaseClient {
      */
     withdraw(amount?: bigint | null): Promise<PreparedCall<bigint>>;
     /**
+     * Withdraws accrued funds to `destination` instead of the recipient, returning
+     * the amount taken. Recipient only, same rules as {@link StreamClient.withdraw}.
+     *
+     * Omit `amount` to withdraw everything currently available. `destination`
+     * may be the recipient itself; it may not be the stream contract.
+     */
+    withdrawTo(destination: string, amount?: bigint | null): Promise<PreparedCall<bigint>>;
+    /**
      * Cancels the stream: settles what has accrued to the recipient and returns
      * the rest to the sender. Sender only, and only if created cancellable.
      */
@@ -388,6 +426,15 @@ export declare class StreamClient extends BaseClient {
      * the remainder.
      */
     topUp(amount: bigint): Promise<PreparedCall<void>>;
+    /**
+     * Adds funds on behalf of `funder`, extending `stop` by the span they buy.
+     *
+     * Unlike {@link StreamClient.topUp}, the tokens come from `funder`, who must
+     * authorize the call. Funding confers no rights over the stream; a cancel
+     * still refunds the sender. `amount` must be a multiple of `ratePerSecond`,
+     * as with `topUp`.
+     */
+    topUpFrom(funder: string, amount: bigint): Promise<PreparedCall<void>>;
     /** Extends `stop`, pulling the additional funds the longer span requires. */
     extend(newStop: bigint): Promise<PreparedCall<void>>;
     /**
@@ -707,7 +754,7 @@ export type { ContractName, ErrorCodeName, ErrorCodeValue } from "./errors/index
 export { FreighterSigner, KeypairSigner, NetworkMismatchError, SigningError, } from "./signers/index.js";
 export type { FreighterApi, Signer } from "./signers/index.js";
 export { EscrowState, isTerminalEscrowState, terminalEscrowStates, } from "./types/index.js";
-export type { Authorization, Escrow, EscrowStateName, Grant, Payment, Receipt, Stream, } from "./types/index.js";
+export type { Authorization, EqualSplitReceipt, Escrow, EscrowStateName, Grant, Payment, Receipt, Stream, } from "./types/index.js";
 export { STROOPS_DECIMALS, formatAmount, fromStroops, requirePositive, toStroops, } from "./utils/amounts.js";
 export { batchRead, batchReadSafe } from "./utils/batch.js";
 
@@ -942,6 +989,20 @@ export interface Payment {
 export interface Receipt {
     count: number;
     total: bigint;
+    /** The 32-byte memo echoed back by the contract, or `null` if none was supplied. */
+    memo: Uint8Array | null;
+}
+/**
+ * Result of an equal split. `total` is always exactly what was requested:
+ * every recipient receives `amountEach`, and the last recipient also receives
+ * `dust` (`total % count`).
+ */
+export interface EqualSplitReceipt {
+    count: number;
+    total: bigint;
+    amountEach: bigint;
+    dust: bigint;
+    memo: Uint8Array | null;
 }
 
 // ---- src/utils/amounts.d.ts ----
