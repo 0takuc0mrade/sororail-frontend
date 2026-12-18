@@ -1,6 +1,6 @@
-import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Keypair, Networks, TransactionBuilder, hash } from '@stellar/stellar-sdk';
 
-import { SororailError, ValidationError } from "../errors/index.js";
+import { SororailError, ValidationError } from '../errors/index.js';
 
 /**
  * Signing is injected, never performed by the SDK.
@@ -18,21 +18,39 @@ export interface Signer {
    * @param xdr Base64 transaction envelope XDR.
    * @returns The signed envelope, also base64 XDR.
    */
-  signTransaction(
-    xdr: string,
-    options: { networkPassphrase: string },
-  ): Promise<string>;
+  signTransaction(xdr: string, options: { networkPassphrase: string }): Promise<string>;
 }
 
 /** Thrown when a wallet is missing, locked, or the user declines to sign. */
 export class SigningError extends SororailError {
-  override readonly name: string = "SigningError";
+  override readonly name: string = 'SigningError';
+}
+
+/**
+ * Signs a single Soroban authorization entry, independently of the
+ * transaction that carries it.
+ *
+ * Needed whenever a contract call requires `require_auth()` from an account
+ * other than the transaction's source — that account never sees or signs the
+ * transaction envelope itself, only the specific invocation it is
+ * authorizing. See `PreparedCall.addAuthorization` in `../clients/base.js`.
+ */
+export interface AuthEntrySigner {
+  /** The address this signer authorizes entries for (`G...`). */
+  readonly publicKey: string;
+  /**
+   * @param preimageXdr Base64 XDR of the `HashIdPreimage` to sign — the
+   *   payload that, hashed, is what the contract actually checks.
+   * @returns The base64-encoded raw Ed25519 signature over
+   *   `sha256(preimageXdr)`.
+   */
+  signAuthEntry(preimageXdr: string, options: { networkPassphrase: string }): Promise<string>;
 }
 
 const NETWORK_NAMES: Record<string, string> = {
-  [Networks.TESTNET]: "Testnet",
-  [Networks.PUBLIC]: "Mainnet",
-  [Networks.FUTURENET]: "Futurenet",
+  [Networks.TESTNET]: 'Testnet',
+  [Networks.PUBLIC]: 'Mainnet',
+  [Networks.FUTURENET]: 'Futurenet',
 };
 
 /** Human name for a network passphrase, or the passphrase itself. */
@@ -46,7 +64,7 @@ function networkName(passphrase: string): string {
  * which network to switch to instead.
  */
 export class NetworkMismatchError extends SigningError {
-  override readonly name: string = "NetworkMismatchError";
+  override readonly name: string = 'NetworkMismatchError';
   /** The passphrase the wallet is currently set to. */
   readonly walletNetworkPassphrase: string;
   /** The passphrase the transaction was built for. */
@@ -55,7 +73,7 @@ export class NetworkMismatchError extends SigningError {
   constructor(walletNetworkPassphrase: string, expectedNetworkPassphrase: string) {
     const expected = networkName(expectedNetworkPassphrase);
     super(
-      `Freighter is set to ${networkName(walletNetworkPassphrase)}, but ${expected} is needed here. Switch Freighter to ${expected} and try again.`,
+      `Freighter is set to ${networkName(walletNetworkPassphrase)}, but ${expected} is needed here. Switch Freighter to ${expected} and try again.`
     );
     this.walletNetworkPassphrase = walletNetworkPassphrase;
     this.expectedNetworkPassphrase = expectedNetworkPassphrase;
@@ -69,7 +87,7 @@ export class NetworkMismatchError extends SigningError {
  * this to a browser: it means the secret is in page memory, where any script
  * on the origin can read it. Use {@link FreighterSigner} there.
  */
-export class KeypairSigner implements Signer {
+export class KeypairSigner implements Signer, AuthEntrySigner {
   readonly #keypair: Keypair;
 
   constructor(secretKey: string) {
@@ -77,8 +95,8 @@ export class KeypairSigner implements Signer {
       this.#keypair = Keypair.fromSecret(secretKey);
     } catch (cause) {
       throw new ValidationError(
-        "That is not a valid Stellar secret key. It should begin with S and be 56 characters.",
-        { cause },
+        'That is not a valid Stellar secret key. It should begin with S and be 56 characters.',
+        { cause }
       );
     }
   }
@@ -92,13 +110,20 @@ export class KeypairSigner implements Signer {
     return this.#keypair.publicKey();
   }
 
-  async signTransaction(
-    xdr: string,
-    options: { networkPassphrase: string },
-  ): Promise<string> {
+  async signTransaction(xdr: string, options: { networkPassphrase: string }): Promise<string> {
     const tx = TransactionBuilder.fromXDR(xdr, options.networkPassphrase);
     tx.sign(this.#keypair);
     return tx.toXDR();
+  }
+
+  /**
+   * Signs a Soroban authorization entry's hash directly with the held key.
+   * Used for a second party's `require_auth()` — see
+   * `EscrowClient.extendDeadline` for an example.
+   */
+  async signAuthEntry(preimageXdr: string): Promise<string> {
+    const payload = hash(Buffer.from(preimageXdr, 'base64'));
+    return Buffer.from(this.#keypair.sign(payload)).toString('base64');
   }
 }
 
@@ -108,9 +133,7 @@ export interface FreighterApi {
   getAddress?(): Promise<{ address: string; error?: string }>;
   getPublicKey?(): Promise<string>;
   /** Older versions return the network name, newer ones an object. */
-  getNetwork?(): Promise<
-    string | { network: string; networkPassphrase: string; error?: string }
-  >;
+  getNetwork?(): Promise<string | { network: string; networkPassphrase: string; error?: string }>;
   getNetworkDetails?(): Promise<{
     network: string;
     networkPassphrase: string;
@@ -118,7 +141,7 @@ export interface FreighterApi {
   }>;
   signTransaction(
     xdr: string,
-    options: { networkPassphrase?: string; address?: string },
+    options: { networkPassphrase?: string; address?: string }
   ): Promise<string | { signedTxXdr: string; error?: string }>;
 }
 
@@ -135,7 +158,7 @@ async function readAddress(api: FreighterApi): Promise<string> {
 
   if (!address) {
     throw new SigningError(
-      "Freighter did not return an address. Make sure an account is selected.",
+      'Freighter did not return an address. Make sure an account is selected.'
     );
   }
   return address;
@@ -157,15 +180,11 @@ async function readNetworkPassphrase(api: FreighterApi): Promise<string | null> 
   }
   if (api.getNetwork) {
     const network = await api.getNetwork();
-    if (typeof network === "string") {
+    if (typeof network === 'string') {
       return PASSPHRASES_BY_NAME[network.toUpperCase()] ?? null;
     }
     if (network.error) throw new SigningError(network.error);
-    return (
-      network.networkPassphrase ||
-      PASSPHRASES_BY_NAME[network.network.toUpperCase()] ||
-      null
-    );
+    return network.networkPassphrase || PASSPHRASES_BY_NAME[network.network.toUpperCase()] || null;
   }
   return null;
 }
@@ -205,20 +224,16 @@ export class FreighterSigner implements Signer {
    *   using the `@stellar/freighter-api` package, or a stub in tests.
    */
   static async connect(api?: FreighterApi): Promise<FreighterSigner> {
-    const resolved =
-      api ?? (globalThis as { freighterApi?: FreighterApi }).freighterApi;
+    const resolved = api ?? (globalThis as { freighterApi?: FreighterApi }).freighterApi;
     if (!resolved) {
-      throw new SigningError(
-        "Freighter was not found. Install the extension and reload the page.",
-      );
+      throw new SigningError('Freighter was not found. Install the extension and reload the page.');
     }
 
     const connected = await resolved.isConnected();
-    const isConnected =
-      typeof connected === "boolean" ? connected : connected.isConnected;
+    const isConnected = typeof connected === 'boolean' ? connected : connected.isConnected;
     if (!isConnected) {
       throw new SigningError(
-        "Freighter is installed but not connected. Open the extension and unlock it.",
+        'Freighter is installed but not connected. Open the extension and unlock it.'
       );
     }
 
@@ -252,17 +267,14 @@ export class FreighterSigner implements Signer {
     }
   }
 
-  async signTransaction(
-    xdr: string,
-    options: { networkPassphrase: string },
-  ): Promise<string> {
+  async signTransaction(xdr: string, options: { networkPassphrase: string }): Promise<string> {
     // The transaction was built for `publicKey`. If the user has since
     // switched accounts, signing would ask the wrong account (or fail
     // obscurely), so stop and say what happened instead.
     const active = await this.currentAddress();
     if (active !== this.publicKey) {
       throw new SigningError(
-        `Freighter's active account changed to ${shortAddress(active)} after connecting as ${shortAddress(this.publicKey)}. Reconnect the wallet and try again.`,
+        `Freighter's active account changed to ${shortAddress(active)} after connecting as ${shortAddress(this.publicKey)}. Reconnect the wallet and try again.`
       );
     }
     await this.assertNetwork(options.networkPassphrase);
@@ -274,13 +286,12 @@ export class FreighterSigner implements Signer {
         address: this.publicKey,
       });
     } catch (cause) {
-      throw new SigningError(
-        "Freighter did not sign the transaction. It may have been declined.",
-        { cause },
-      );
+      throw new SigningError('Freighter did not sign the transaction. It may have been declined.', {
+        cause,
+      });
     }
 
-    if (typeof result === "string") return result;
+    if (typeof result === 'string') return result;
     if (result.error) throw new SigningError(result.error);
     return result.signedTxXdr;
   }

@@ -14,9 +14,17 @@ const env = parseEnv({
   NEXT_PUBLIC_TOKEN_ID: process.env["NEXT_PUBLIC_TOKEN_ID"],
   NEXT_PUBLIC_BATCH_PAYOUT_ID: process.env["NEXT_PUBLIC_BATCH_PAYOUT_ID"],
   NEXT_PUBLIC_EXPLORER_URL: process.env["NEXT_PUBLIC_EXPLORER_URL"],
+  NEXT_PUBLIC_LOW_XLM_THRESHOLD: process.env["NEXT_PUBLIC_LOW_XLM_THRESHOLD"],
+  NEXT_PUBLIC_HORIZON_URL: process.env["NEXT_PUBLIC_HORIZON_URL"],
 });
 
 export const RPC_URL = env.rpcUrl;
+
+/** Below this many XLM, fees are likely to fail (#400). */
+export const LOW_XLM_THRESHOLD = env.lowXlmThreshold;
+
+/** Horizon base URL for account lookups. */
+export const HORIZON_URL = env.horizonUrl;
 
 /** Native XLM's Stellar Asset Contract on testnet. */
 export const NATIVE_TOKEN = env.tokenId;

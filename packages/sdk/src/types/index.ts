@@ -23,9 +23,9 @@ export type EscrowStateName = keyof typeof EscrowState;
 
 /** States from which no further transition is possible. */
 export const terminalEscrowStates: readonly EscrowStateName[] = [
-  "Released",
-  "Refunded",
-  "Resolved",
+  'Released',
+  'Refunded',
+  'Resolved',
 ];
 
 export function isTerminalEscrowState(state: EscrowStateName): boolean {
@@ -43,6 +43,22 @@ export interface Escrow {
   /** Ledger timestamp after which the depositor may unilaterally refund. */
   deadline: bigint;
   state: EscrowStateName;
+  /**
+   * Ledger timestamp after which a disputed escrow may be resolved by either
+   * party via {@link EscrowClient.resolveTimeout}, without waiting on the
+   * arbiter.
+   */
+  disputeTimeout: bigint;
+  /** Optional off-chain reference or memo attached at `init`. `null` if none was given. */
+  reference: string | null;
+  /** The arbiter's cut of a `resolve`d split, in basis points (0-10000). */
+  arbiterFeeBps: number;
+  /** When `dispute` was called. `null` if the escrow was never disputed. */
+  disputedAt: bigint | null;
+  /** When the escrow was created (`init`). */
+  createdAt: bigint;
+  /** When `fund` succeeded. `null` if not yet funded. */
+  fundedAt: bigint | null;
 }
 
 /** A payment stream. */
@@ -79,6 +95,12 @@ export interface Grant {
   revokedAt: bigint | null;
 }
 
+/** One corner of a vesting schedule: total vested as of `at`. */
+export interface Checkpoint {
+  at: bigint;
+  vested: bigint;
+}
+
 /** A recurring pull authorization. */
 export interface Authorization {
   payer: string;
@@ -91,6 +113,16 @@ export interface Authorization {
   periodsCharged: number;
   nextChargeableAt: bigint;
   cancelled: boolean;
+  /** Ledger timestamp after which no charge may be taken. `null` means no expiry. */
+  validUntil: bigint | null;
+  /** Cap on the amount per period. `null` means no cap. */
+  maxAmount: bigint | null;
+  /** Amount queued by `updateAmount`, applied after the next successful charge. */
+  pendingAmountPerPeriod: bigint | null;
+  /** Cumulative amount pulled across every successful charge. */
+  totalCharged: bigint;
+  /** When the payer paused, if currently paused. `null` means active. */
+  pausedAt: bigint | null;
 }
 
 /** One line of a batch payout. */
@@ -99,8 +131,36 @@ export interface Payment {
   amount: bigint;
 }
 
+/** One line of a weighted batch: a recipient and its share in basis points (10_000 = 100%). */
+export interface WeightedShare {
+  to: string;
+  bps: number;
+}
+
+/** One line of a multi-token batch: which token to draw from, who is paid, and how much. */
+export interface MultiTokenPayment {
+  token: string;
+  to: string;
+  amount: bigint;
+}
+
 /** The outcome of a batch. */
 export interface Receipt {
   count: number;
   total: bigint;
+  /** The 32-byte memo echoed back by the contract, or `null` if none was supplied. */
+  memo: Uint8Array | null;
+}
+
+/**
+ * Result of an equal split. `total` is always exactly what was requested:
+ * every recipient receives `amountEach`, and the last recipient also receives
+ * `dust` (`total % count`).
+ */
+export interface EqualSplitReceipt {
+  count: number;
+  total: bigint;
+  amountEach: bigint;
+  dust: bigint;
+  memo: Uint8Array | null;
 }

@@ -16,6 +16,8 @@ describe("parseEnv: valid configuration", () => {
       tokenId: DEFAULT_TOKEN_ID,
       batchPayoutId: DEFAULT_BATCH_PAYOUT_ID,
       explorerUrl: null,
+      lowXlmThreshold: 2,
+      horizonUrl: "https://horizon-testnet.stellar.org",
     });
   });
 
@@ -31,16 +33,31 @@ describe("parseEnv: valid configuration", () => {
     expect(env.explorerUrl).toBe("https://explorer.example.org/");
   });
 
+  it("parses the low-balance threshold as a number", () => {
+    expect(parseEnv({ NEXT_PUBLIC_LOW_XLM_THRESHOLD: " 0.5 " }).lowXlmThreshold).toBe(0.5);
+    expect(parseEnv({ NEXT_PUBLIC_LOW_XLM_THRESHOLD: "0" }).lowXlmThreshold).toBe(0);
+  });
+
   it("treats an empty value as unset", () => {
     expect(parseEnv({ NEXT_PUBLIC_RPC_URL: "   " }).rpcUrl).toBe(DEFAULT_RPC_URL);
   });
 });
 
 describe("parseEnv: malformed configuration", () => {
+  it.each(["two", "-1", "NaN", "1e3", "Infinity", "2 XLM"])(
+    "rejects a non-numeric low-balance threshold: %s",
+    (value) => {
+      expect(() => parseEnv({ NEXT_PUBLIC_LOW_XLM_THRESHOLD: value })).toThrow(
+        /NEXT_PUBLIC_LOW_XLM_THRESHOLD: must be a non-negative number/,
+      );
+    },
+  );
+
   it.each([
     ["NEXT_PUBLIC_RPC_URL", "soroban-testnet.stellar.org"],
     ["NEXT_PUBLIC_RPC_URL", "ftp://rpc.example.org"],
     ["NEXT_PUBLIC_EXPLORER_URL", "not a url"],
+    ["NEXT_PUBLIC_HORIZON_URL", "horizon-testnet.stellar.org"],
   ])("rejects a bad URL in %s: %s", (name, value) => {
     expect(() => parseEnv({ [name]: value })).toThrow(
       new RegExp(`${name}: must be an http`),

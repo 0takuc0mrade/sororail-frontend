@@ -23,12 +23,24 @@ export async function estimatePayrollFee<Chunk>(
 ): Promise<PayrollFeeEstimate> {
   const known: bigint[] = [];
   let failed = 0;
-  for (const chunk of chunks) {
-    try {
-      known.push((await estimateChunk(chunk)) + INCLUSION_FEE_STROOPS);
-    } catch {
-      failed += 1;
-    }
+  const concurrency = Math.min(3, chunks.length);
+  let nextIndex = 0;
+  const outcomes = Array<bigint | null>(chunks.length).fill(null);
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (nextIndex < chunks.length) {
+        const index = nextIndex++;
+        try {
+          outcomes[index] = (await estimateChunk(chunks[index]!)) + INCLUSION_FEE_STROOPS;
+        } catch {
+          outcomes[index] = null;
+        }
+      }
+    }),
+  );
+  for (const outcome of outcomes) {
+    if (outcome === null) failed += 1;
+    else known.push(outcome);
   }
 
   const transactions = chunks.length;

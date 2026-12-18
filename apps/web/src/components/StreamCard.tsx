@@ -1,6 +1,6 @@
 "use client";
 
-import { SigningError, StreamClient } from "@sororail/sdk";
+import { SigningError, StreamClient, toStroops } from "@sororail/sdk";
 import { useEffect, useState } from "react";
 
 import { Confirm } from "@/components/Confirm";
@@ -33,7 +33,9 @@ export function StreamCard({
   const [available, setAvailable] = useState<bigint | null>(null);
   const [pending, setPending] = useState<"withdraw" | "cancel" | "topUp" | "extend" | null>(null);
   const [topUpAmount, setTopUpAmount] = useState("");
+  const [topUpError, setTopUpError] = useState<string | null>(null);
   const [extendDate, setExtendDate] = useState("");
+  const [extendError, setExtendError] = useState<string | null>(null);
   const [done, setDone] = useState<{ text: string; hash: string } | null>(null);
   const [now, setNow] = useState<bigint>(() => BigInt(Math.floor(Date.now() / 1000)));
 
@@ -86,11 +88,41 @@ export function StreamCard({
       call = await client.cancel();
       successText = "Stream cancelled.";
     } else if (action === "topUp") {
-      const stroops = BigInt(Math.round(parseFloat(topUpAmount) * 1e7));
-      call = await client.topUp(stroops);
-      successText = "Stream topped up.";
+      try {
+        const stroops = toStroops(topUpAmount, 7);
+        call = await client.topUp(stroops);
+        successText = "Stream topped up.";
+      } catch (err) {
+        throw new Error(
+          err instanceof Error ? err.message : "Invalid amount for top-up"
+        );
+      }
+
+      function toDatetimeLocal(seconds: bigint): string {
+        const date = new Date(Number(seconds) * 1000);
+        const offset = date.getTimezoneOffset() * 60_000;
+        return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+      }
+
+      function validateExtendDate(value: string, stop: bigint): string | null {
+        if (!value) return "Choose a new end date.";
+        const timestamp = new Date(value).getTime();
+        if (!Number.isFinite(timestamp)) return "Choose a valid end date.";
+        if (BigInt(Math.floor(timestamp / 1000)) <= stop) {
+          return "The new end date must be later than the current stop time.";
+        }
+        return null;
+      }
+
     } else {
-      const ts = BigInt(Math.floor(new Date(extendDate).getTime() / 1000));
+      const timestamp = new Date(extendDate).getTime();
+      if (!extendDate || !Number.isFinite(timestamp)) {
+        throw new Error("Choose a new end date.");
+      }
+      const ts = BigInt(Math.floor(timestamp / 1000));
+      if (ts <= stream!.stop) {
+        throw new Error("The new end date must be later than the current stop time.");
+      }
       call = await client.extend(ts);
       successText = "Stream end date extended.";
     }
@@ -98,6 +130,7 @@ export function StreamCard({
     setDone({ text: successText, hash: sent.hash });
     setPending(null);
     setTopUpAmount("");
+    setTopUpError(null);
     setExtendDate("");
     await refresh();
   });
@@ -116,6 +149,9 @@ export function StreamCard({
         const isRecipient = address === s.recipient;
         const isSender = address === s.sender;
         const ended = now >= s.stop;
+        const withdrawHintId = `stream-withdraw-hint-${position.contractId}`;
+        const endedHintId = `stream-ended-hint-${position.contractId}`;
+        const cancelHintId = `stream-cancel-hint-${position.contractId}`;
         return (
           <>
             <PositionRefresh onRefresh={refresh} isRefreshing={isRefreshing} lastUpdatedAt={lastUpdatedAt} />
@@ -194,6 +230,7 @@ export function StreamCard({
                   className="button--primary"
                   disabled={!isRecipient || available === null || available <= 0n}
                   aria-disabled={!isRecipient || available === null || available <= 0n}
+                  aria-describedby={!isRecipient || available === null ? withdrawHintId : undefined}
                   onClick={() => setPending("withdraw")}
                 >
                   Withdraw
@@ -202,6 +239,7 @@ export function StreamCard({
                   type="button"
                   disabled={Boolean(s.cancelledAt) || ended}
                   aria-disabled={Boolean(s.cancelledAt) || ended}
+                  aria-describedby={s.cancelledAt || ended ? endedHintId : undefined}
                   onClick={() => setPending("topUp")}
                 >
                   Top up
@@ -210,7 +248,11 @@ export function StreamCard({
                   type="button"
                   disabled={Boolean(s.cancelledAt) || ended}
                   aria-disabled={Boolean(s.cancelledAt) || ended}
-                  onClick={() => setPending("extend")}
+                  aria-describedby={s.cancelledAt || ended ? endedHintId : undefined}
+                  onClick={() => {
+                    setExtendError(null);
+                    setPending("extend");
+                  }}
                 >
                   Extend
                 </button>
@@ -219,25 +261,26 @@ export function StreamCard({
                   className="button--danger"
                   disabled={!isSender || !s.cancellable || Boolean(s.cancelledAt)}
                   aria-disabled={!isSender || !s.cancellable || Boolean(s.cancelledAt)}
+                  aria-describedby={!isSender || !s.cancellable || s.cancelledAt ? cancelHintId : undefined}
                   onClick={() => setPending("cancel")}
                 >
                   Cancel stream
                 </button>
               </ActionRow>
               {(!isRecipient || available === null) && (
-                <div className="small muted">
+                <div id={withdrawHintId} className="small muted">
                   {!isRecipient && "Only the recipient can withdraw from a stream."}
                   {isRecipient && available === null && "Unable to read balance from chain."}
                 </div>
               )}
               {(s.cancelledAt || ended) && (
-                <div className="small muted">
+                <div id={endedHintId} className="small muted">
                   {s.cancelledAt && "This stream has been cancelled."}
                   {!s.cancelledAt && ended && "This stream has already ended."}
                 </div>
               )}
               {(!isSender || !s.cancellable || s.cancelledAt) && (
-                <div className="small muted">
+                <div id={cancelHintId} className="small muted">
                   {!isSender && !s.cancellable && !s.cancelledAt && "Only the sender can cancel this stream, and it was created as non-cancellable."}
                   {!isSender && s.cancellable && !s.cancelledAt && "Only the sender can cancel this stream."}
                   {!s.cancellable && isSender && !s.cancelledAt && "This stream was created as non-cancellable."}
@@ -278,15 +321,32 @@ export function StreamCard({
                   {
                     label: "Amount (XLM)",
                     value: (
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.0000001"
-                        placeholder="e.g. 10"
-                        value={topUpAmount}
-                        onChange={(e) => setTopUpAmount(e.target.value)}
-                        className="input"
-                      />
+                      <div>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.0000001"
+                          placeholder="e.g. 10"
+                          value={topUpAmount}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            setTopUpAmount(value);
+                            if (value && isNaN(parseFloat(value))) {
+                              setTopUpError("Please enter a valid number");
+                            } else if (parseFloat(value) < 0) {
+                              setTopUpError("Amount must be positive");
+                            } else {
+                              setTopUpError(null);
+                            }
+                          }}
+                          className="input"
+                        />
+                        {topUpError && (
+                          <div className="small" style={{ color: "var(--color-error)" }}>
+                            {topUpError}
+                          </div>
+                        )}
+                      </div>
                     ),
                   },
                   { label: "Contract", value: <Address value={position.contractId} /> },
@@ -294,11 +354,13 @@ export function StreamCard({
                 irreversible="Funds are transferred immediately from your account to the stream contract. The stop time advances by the span they buy at the current rate. The amount must be an exact multiple of the rate per second."
                 confirmLabel="Top up"
                 busy={busy}
+                disabled={!topUpAmount || topUpError !== null}
                 error={actionError ? <ErrorNotice error={actionError} /> : null}
                 onConfirm={() => void run("topUp")}
                 onCancel={() => {
                   setPending(null);
                   setTopUpAmount("");
+                  setTopUpError(null);
                   clearActionError();
                 }}
               />
@@ -311,12 +373,25 @@ export function StreamCard({
                   {
                     label: "New end date",
                     value: (
-                      <input
-                        type="datetime-local"
-                        value={extendDate}
-                        onChange={(e) => setExtendDate(e.target.value)}
-                        className="input"
-                      />
+                      <div>
+                        <input
+                          type="datetime-local"
+                          min={toDatetimeLocal(s.stop)}
+                          value={extendDate}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            setExtendDate(value);
+                            setExtendError(validateExtendDate(value, s.stop));
+                          }}
+                          className="input"
+                          aria-invalid={Boolean(extendError)}
+                        />
+                        {extendError ? (
+                          <div className="small text-danger" role="alert">
+                            {extendError}
+                          </div>
+                        ) : null}
+                      </div>
                     ),
                   },
                   { label: "Contract", value: <Address value={position.contractId} /> },
@@ -324,11 +399,13 @@ export function StreamCard({
                 irreversible="Funds covering the extra span are pulled from your account immediately. The new stop time must be later than the current one."
                 confirmLabel="Extend"
                 busy={busy}
+                disabled={!extendDate || Boolean(extendError)}
                 error={actionError ? <ErrorNotice error={actionError} /> : null}
                 onConfirm={() => void run("extend")}
                 onCancel={() => {
                   setPending(null);
                   setExtendDate("");
+                  setExtendError(null);
                   clearActionError();
                 }}
               />

@@ -93,6 +93,27 @@ export class StreamClient extends BaseClient {
   }
 
   /**
+   * Withdraws accrued funds to `destination` instead of the recipient, returning
+   * the amount taken. Recipient only, same rules as {@link StreamClient.withdraw}.
+   *
+   * Omit `amount` to withdraw everything currently available. `destination`
+   * may be the recipient itself; it may not be the stream contract.
+   */
+  withdrawTo(
+    destination: string,
+    amount?: bigint | null,
+  ): Promise<PreparedCall<bigint>> {
+    if (amount !== undefined && amount !== null) {
+      requirePositive(amount, "withdrawal amount");
+    }
+    return this.prepare(
+      "withdraw_to",
+      [addr(destination), optionI128(amount ?? null)],
+      parseAmount,
+    );
+  }
+
+  /**
    * Cancels the stream: settles what has accrued to the recipient and returns
    * the rest to the sender. Sender only, and only if created cancellable.
    */
@@ -112,6 +133,19 @@ export class StreamClient extends BaseClient {
     return this.prepare("top_up", [i128(amount)], asVoid);
   }
 
+  /**
+   * Adds funds on behalf of `funder`, extending `stop` by the span they buy.
+   *
+   * Unlike {@link StreamClient.topUp}, the tokens come from `funder`, who must
+   * authorize the call. Funding confers no rights over the stream; a cancel
+   * still refunds the sender. `amount` must be a multiple of `ratePerSecond`,
+   * as with `topUp`.
+   */
+  topUpFrom(funder: string, amount: bigint): Promise<PreparedCall<void>> {
+    requirePositive(amount, "top-up amount");
+    return this.prepare("top_up_from", [addr(funder), i128(amount)], asVoid);
+  }
+
   /** Extends `stop`, pulling the additional funds the longer span requires. */
   extend(newStop: bigint): Promise<PreparedCall<void>> {
     return this.prepare("extend", [u64(newStop)], asVoid);
@@ -128,6 +162,60 @@ export class StreamClient extends BaseClient {
   /** What the contract still holds for this stream. */
   remaining(): Promise<bigint> {
     return this.read("remaining", [], parseAmount);
+  }
+
+  /**
+   * The deposit `create` would pull from the sender for these arguments, as a
+   * read. Returns `ratePerSecond * (stop - start)`.
+   */
+  previewCreate(args: {
+    sender: string;
+    recipient: string;
+    token: string;
+    ratePerSecond: bigint;
+    start: bigint;
+    stop: bigint;
+    cancellable: boolean;
+  }): Promise<bigint> {
+    requirePositive(args.ratePerSecond, "rate");
+    if (args.stop <= args.start) {
+      throw new ValidationError("The stream must stop after it starts.");
+    }
+    return this.read(
+      "preview_create",
+      [
+        addr(args.sender),
+        addr(args.recipient),
+        addr(args.token),
+        i128(args.ratePerSecond),
+        u64(args.start),
+        u64(args.stop),
+        bool(args.cancellable),
+      ],
+      parseAmount,
+    );
+  }
+
+  /** Whether accrual has reached `stop` as of the ledger time. */
+  hasEnded(): Promise<boolean> {
+    return this.read("has_ended", [], (value) => asBoolean(value, "has_ended"));
+  }
+
+  /**
+   * Hands the recipient role to `newRecipient`. Only the current recipient can
+   * call it, and it is refused on a cancelled stream. Accrued but unwithdrawn
+   * funds stay with the old recipient, so they should withdraw first.
+   *
+   * Pass `currentRecipient` when known to reject a no-op transfer locally.
+   */
+  transferRecipient(
+    newRecipient: string,
+    currentRecipient?: string,
+  ): Promise<PreparedCall<void>> {
+    if (currentRecipient !== undefined && currentRecipient === newRecipient) {
+      throw new ValidationError("The new recipient must differ from the current one.");
+    }
+    return this.prepare("transfer_recipient", [addr(newRecipient)], asVoid);
   }
 
   /** The full stream record. */

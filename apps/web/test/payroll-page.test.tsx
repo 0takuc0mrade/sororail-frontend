@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +12,7 @@ const maxRecipients = vi.fn();
 const preview = vi.fn();
 const execute = vi.fn();
 const fetchTokenDecimals = vi.hoisted(() => vi.fn());
+const fetchTokenBalance = vi.hoisted(() => vi.fn());
 
 // Keep the real amount helpers (parseCsv uses toStroops/fromStroops) and the real
 // static chunker; only the network-facing client methods are mocked.
@@ -29,6 +30,7 @@ vi.mock("@sororail/sdk", async (importOriginal) => {
 
 vi.mock("@/lib/token", () => ({
   fetchTokenDecimals,
+  fetchTokenBalance,
 }));
 
 vi.mock("@/lib/wallet", () => ({
@@ -42,6 +44,8 @@ vi.mock("@/lib/wallet", () => ({
 beforeEach(() => {
   maxRecipients.mockResolvedValue(500);
   fetchTokenDecimals.mockResolvedValue(7);
+  // Far above any test total, so a run is covered unless a test says otherwise.
+  fetchTokenBalance.mockResolvedValue(10n ** 15n);
 });
 
 afterEach(() => {
@@ -137,6 +141,33 @@ describe("payroll page error rows", () => {
     await screen.findByText("1 recipient");
 
     const payButton = screen.getByRole("button", { name: /^Pay/ });
-    expect(payButton).not.toBeDisabled();
+    await waitFor(() => expect(payButton).not.toBeDisabled());
+  });
+
+  it("blocks the Pay button when the token balance does not cover the total (#606)", async () => {
+    // 10 whole tokens at 7 decimals is 100000000 stroops; hold only 4 tokens.
+    fetchTokenBalance.mockResolvedValue(40000000n);
+    const user = userEvent.setup();
+    render(<PayrollPage />);
+
+    await typeCsv(user, `${ADDRESS},10`);
+    await screen.findByText("1 recipient");
+
+    expect(await screen.findByText(/Insufficient balance/)).toBeInTheDocument();
+    const payButton = screen.getByRole("button", { name: /^Pay/ });
+    await waitFor(() => expect(payButton).toBeDisabled());
+  });
+
+  it("keeps Pay enabled when the balance exactly covers the total (#606)", async () => {
+    fetchTokenBalance.mockResolvedValue(100000000n);
+    const user = userEvent.setup();
+    render(<PayrollPage />);
+
+    await typeCsv(user, `${ADDRESS},10`);
+    await screen.findByText("1 recipient");
+
+    const payButton = screen.getByRole("button", { name: /^Pay/ });
+    await waitFor(() => expect(payButton).not.toBeDisabled());
+    expect(screen.queryByText(/Insufficient balance/)).toBeNull();
   });
 });

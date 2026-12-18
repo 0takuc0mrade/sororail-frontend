@@ -60,6 +60,14 @@ A preview that succeeds means the batch will not be rejected for size, an
 invalid amount, or an overflowing total. It does not guarantee sufficient
 balance: the funder's balance is checked when the signed transaction executes.
 
+`preview` accepts the same `Payment[]` shape as `execute`. To preview an
+equal-amount batch, expand it first:
+
+```ts
+const payments = recipients.map((to) => ({ to, amount: amountEach }));
+const receipt  = await batch.preview(payments);
+```
+
 ## The recipient cap
 
 The contract enforces a maximum number of recipients per batch. The cap is
@@ -103,3 +111,9 @@ require the chunking example to be verified. The `batch-payout.ts` example in
 `packages/sdk/examples/` runs against a live testnet deployment, reads the
 real cap, chunks a payroll that is one entry over two full batches, and asserts
 that all three resulting chunks land correctly.
+
+## Equal split with dust
+
+`executeEqualSplit` divides `total` evenly across recipients. The remainder (`dust`, always smaller than the recipient count) goes to the last recipient, so the payouts sum to exactly `total`. `previewEqual` returns the same split without moving funds. Both accept `onlyEoa` and `memo`, as `execute` does.
+
+`Receipt.memo` now carries the memo the contract echoes back, or `null` when none was supplied.

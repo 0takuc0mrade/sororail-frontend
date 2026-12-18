@@ -168,7 +168,27 @@ jobs:
           WASM_DIR: ${{ github.workspace }}/contracts/target/wasm32v1-none/release
         run: pnpm test:integration
 
-  # Vitest runs in four parallel shards per package. Coverage is still produced once, by the sdk-coverage step in check.
+  # Runs web unit tests with coverage so thresholds gate the PR (#641).
+  # Kept as a separate job (not inside the check matrix) so it runs once and
+  # does not block the Node-version matrix on a coverage failure.
+  web-coverage:
+    name: web test coverage
+    runs-on: ubuntu-latest
+    if: github.event_name != 'schedule'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # apps/web imports @sororail/sdk from dist/.
+      - run: pnpm build
+      - run: pnpm --filter @sororail/web test:coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage
+          path: apps/web/coverage/
+          retention-days: 14
+
+  # Vitest runs in four parallel shards per package. Coverage is enforced by the
+  # web-coverage and sdk-coverage (check) jobs so the shards skip --coverage.
   test-shards:
     name: unit tests (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
@@ -184,6 +204,23 @@ jobs:
       - run: pnpm build
       - run: pnpm --filter @sororail/sdk exec vitest run --passWithNoTests --shard=${{ matrix.shard }}/4
       - run: pnpm --filter @sororail/web exec vitest run --passWithNoTests --shard=${{ matrix.shard }}/4
+
+  # Fails when the SDK's function names or error codes differ from the contracts repo (#583).
+  # The snapshot in packages/sdk/scripts/contract-snapshot.json is compared with both sides.
+  contract-sync:
+    name: sdk matches contracts
+    runs-on: ubuntu-latest
+    if: github.event_name != 'schedule'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the contracts
+        uses: actions/checkout@v4
+        with:
+          repository: Sororail/sororail-contracts
+          path: contracts
+      # Plain node, no pnpm install: the script only reads files.
+      - name: Compare SDK names and error codes with the contracts
+        run: node packages/sdk/scripts/check-contract-sync.mjs
 
   # Lints every workflow file so a bad expression fails the PR instead of failing on execution.
   actionlint:
@@ -220,7 +257,7 @@ jobs:
   all-checks:
     name: all-checks
     if: always() && github.event_name != 'schedule'
-    needs: [check, test-shards, actionlint, audit, docs-links]
+    needs: [check, test-shards, web-coverage, actionlint, audit, docs-links, contract-sync]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job to succeed
