@@ -228,3 +228,27 @@ describe('EscrowClient views', () => {
     await expect(result).rejects.toThrow(/parties/);
   });
 });
+
+describe('EscrowClient.cancel', () => {
+  beforeEach(() => {
+    mockRpc();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("encodes the caller's publicKey as an address argument", async () => {
+    const call = await new EscrowClient(clientOptions).cancel();
+
+    const invocation = contractInvocation(call);
+    expect(Address.fromScAddress(invocation.contractAddress).toString()).toBe(CONTRACT);
+    expect(invocation.functionName.toString()).toBe('cancel');
+    expect(invocation.args).toHaveLength(1);
+    expect(Address.fromScVal(invocation.args[0]!).toString()).toBe(PAYER);
+  });
+
+  it('rejects when publicKey is not set', async () => {
+    const client = new EscrowClient({ ...clientOptions, publicKey: undefined });
+    await expect(client.cancel()).rejects.toThrow(ValidationError);
+  });
+});

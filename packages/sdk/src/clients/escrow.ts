@@ -139,6 +139,16 @@ export class EscrowClient extends BaseClient {
   }
 
   /**
+   * Cancels the escrow before it has been funded, returning it to a
+   * terminal state with no funds ever having moved. Depositor only — once
+   * {@link EscrowClient.fund} has succeeded, use {@link EscrowClient.refund}
+   * instead.
+   */
+  cancel(): Promise<PreparedCall<void>> {
+    return this.prepare('cancel', [addr(this.options.publicKey!)], asVoid);
+  }
+
+  /**
    * Splits the funds. Arbiter only.
    *
    * @param splitBps The beneficiary's share in basis points, 0–10000. The
