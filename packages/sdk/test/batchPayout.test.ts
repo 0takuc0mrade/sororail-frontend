@@ -115,7 +115,7 @@ describe("BatchPayoutClient.execute — happy path", () => {
     // simulate() should decode the Receipt correctly.
     expect(rpc.simulateTransaction).not.toHaveBeenCalled();
     const result = await call.simulate();
-    expect(result).toEqual({ count: 2, total: 3_500n });
+    expect(result).toEqual({ count: 2, total: 3_500n, memo: null });
     expect(rpc.simulateTransaction).toHaveBeenCalledTimes(1);
   });
 
@@ -127,7 +127,7 @@ describe("BatchPayoutClient.execute — happy path", () => {
       recipients: [PAYMENT_1],
     });
     const result = await call.simulate();
-    expect(result).toEqual({ count: 1, total: 1_000n });
+    expect(result).toEqual({ count: 1, total: 1_000n, memo: null });
   });
 
   it("preserves bigint precision in the Receipt total beyond Number.MAX_SAFE_INTEGER", async () => {
@@ -283,7 +283,7 @@ describe("BatchPayoutClient.executeEqual — guards and execution", () => {
 
     expect(rpc.simulateTransaction).not.toHaveBeenCalled();
     const result = await call.simulate();
-    expect(result).toEqual({ count: 2, total: 200n });
+    expect(result).toEqual({ count: 2, total: 200n, memo: null });
     expect(rpc.simulateTransaction).toHaveBeenCalledTimes(1);
   });
 });
@@ -332,18 +332,20 @@ describe("BatchPayoutClient.preview — re-runs validate() before issuing read c
   it("calls preview on-chain and decodes the Receipt", async () => {
     rpc.simulateTransaction.mockResolvedValue(simulation(receiptValue(1, 1_000n)));
     const result = await new BatchPayoutClient(clientOptions).preview([PAYMENT_1]);
-    expect(result).toEqual({ count: 1, total: 1_000n });
+    expect(result).toEqual({ count: 1, total: 1_000n, memo: null });
     const transaction = rpc.simulateTransaction.mock.calls[0]![0];
     const invocation = contractInvocation(transaction);
     expect(invocation.functionName.toString()).toBe("preview");
-    expect(invocation.args).toHaveLength(1);
+    // Two args: recipients (vec) and only_eoa (bool). Omitting the flag was #572.
+    expect(invocation.args).toHaveLength(2);
     expect(scValType(invocation.args[0]!)).toBe("scvVec");
+    expect(scValType(invocation.args[1]!)).toBe("scvBool");
   });
 
   it("decodes multi-payment preview Receipt correctly", async () => {
     rpc.simulateTransaction.mockResolvedValue(simulation(receiptValue(2, 3_500n)));
     const result = await new BatchPayoutClient(clientOptions).preview([PAYMENT_1, PAYMENT_2]);
-    expect(result).toEqual({ count: 2, total: 3_500n });
+    expect(result).toEqual({ count: 2, total: 3_500n, memo: null });
   });
 });
 
@@ -455,4 +457,77 @@ describe("BatchPayoutClient.chunk", () => {
       );
     },
   );
+});
+
+// ---------------------------------------------------------------------------
+// Equal split (#573) and memo decoding in Receipt (#576)
+// ---------------------------------------------------------------------------
+
+function equalSplitValue(count: number, total: bigint, amountEach: bigint, dust: bigint): xdr.ScVal {
+  const fields: Record<string, xdr.ScVal> = {
+    count: nativeToScVal(count, { type: "u32" }),
+    total: nativeToScVal(total, { type: "i128" }),
+    amount_each: nativeToScVal(amountEach, { type: "i128" }),
+    dust: nativeToScVal(dust, { type: "i128" }),
+  };
+  return xdr.ScVal.scvMap(
+    Object.entries(fields)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val })),
+  );
+}
+
+describe("BatchPayoutClient.executeEqualSplit", () => {
+  it("rejects an empty recipient list and a non-positive total before RPC", () => {
+    const client = new BatchPayoutClient(clientOptions);
+    expect(() => client.executeEqualSplit({ funder: PAYER, token: TOKEN, recipients: [], total: 10n }))
+      .toThrow("The recipient list is empty.");
+    expect(() => client.executeEqualSplit({ funder: PAYER, token: TOKEN, recipients: [PAYEE], total: 0n }))
+      .toThrow(ValidationError);
+    expect(rpc.simulateTransaction).not.toHaveBeenCalled();
+  });
+
+  it("encodes six arguments and decodes amountEach and dust", async () => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(equalSplitValue(2, 1_001n, 500n, 1n)));
+    const call = await new BatchPayoutClient(clientOptions).executeEqualSplit({
+      funder: PAYER,
+      token: TOKEN,
+      recipients: [PAYEE, RECIPIENT_2],
+      total: 1_001n,
+    });
+    const invocation = contractInvocation(call);
+    expect(invocation.functionName.toString()).toBe("execute_equal_split");
+    expect(invocation.args).toHaveLength(6);
+    const result = await call.simulate();
+    expect(result).toEqual({ count: 2, total: 1_001n, amountEach: 500n, dust: 1n, memo: null });
+  });
+});
+
+describe("BatchPayoutClient.previewEqual", () => {
+  it("encodes recipients, total and only_eoa, then decodes the split", async () => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(equalSplitValue(2, 1_001n, 500n, 1n)));
+    const result = await new BatchPayoutClient(clientOptions).previewEqual({
+      recipients: [PAYEE, RECIPIENT_2],
+      total: 1_001n,
+    });
+    expect(result).toEqual({ count: 2, total: 1_001n, amountEach: 500n, dust: 1n, memo: null });
+    const invocation = contractInvocation(rpc.simulateTransaction.mock.calls[0]![0]);
+    expect(invocation.functionName.toString()).toBe("preview_equal");
+    expect(invocation.args).toHaveLength(3);
+  });
+});
+
+describe("BatchPayoutClient receipt memo (#576)", () => {
+  it("decodes a 32-byte memo echoed in the Receipt", async () => {
+    const value = xdr.ScVal.scvMap([
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("count"), val: nativeToScVal(1, { type: "u32" }) }),
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("memo"), val: xdr.ScVal.scvBytes(Buffer.alloc(32, 1)) }),
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("total"), val: nativeToScVal(1_000n, { type: "i128" }) }),
+    ]);
+    rpc.simulateTransaction.mockResolvedValue(simulation(value));
+    const result = await new BatchPayoutClient(clientOptions).preview([PAYMENT_1]);
+    expect(result.total).toBe(1_000n);
+    expect(result.memo).not.toBeNull();
+    expect(Buffer.from(result.memo!)).toEqual(Buffer.alloc(32, 1));
+  });
 });

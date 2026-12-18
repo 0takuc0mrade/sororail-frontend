@@ -132,4 +132,19 @@ export interface MultiTokenPayment {
 export interface Receipt {
   count: number;
   total: bigint;
+  /** The 32-byte memo echoed back by the contract, or `null` if none was supplied. */
+  memo: Uint8Array | null;
+}
+
+/**
+ * Result of an equal split. `total` is always exactly what was requested:
+ * every recipient receives `amountEach`, and the last recipient also receives
+ * `dust` (`total % count`).
+ */
+export interface EqualSplitReceipt {
+  count: number;
+  total: bigint;
+  amountEach: bigint;
+  dust: bigint;
+  memo: Uint8Array | null;
 }

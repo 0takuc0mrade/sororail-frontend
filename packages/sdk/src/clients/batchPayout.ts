@@ -1,9 +1,25 @@
 import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
 
 import { ValidationError } from "../errors/index.js";
-import type { MultiTokenPayment, Payment, Receipt, WeightedShare } from "../types/index.js";
+import type {
+  EqualSplitReceipt,
+  MultiTokenPayment,
+  Payment,
+  Receipt,
+  WeightedShare,
+} from "../types/index.js";
 import { requirePositive } from "../utils/amounts.js";
-import { addr, asBigInt, asNumber, asRecord, bool, i128, u32, vec } from "../utils/scval.js";
+import {
+  addr,
+  asBigInt,
+  asNumber,
+  asOptional,
+  asRecord,
+  bool,
+  i128,
+  u32,
+  vec,
+} from "../utils/scval.js";
 import { BaseClient, type PreparedCall } from "./base.js";
 
 /** Basis points in 100%. Weighted shares must sum to exactly this. */
@@ -47,11 +63,33 @@ function memoToScVal(memo: Uint8Array | null | undefined): xdr.ScVal {
   return xdr.ScVal.scvBytes(Buffer.from(memo));
 }
 
+/** Decodes `Option<BytesN<32>>`: `null` when the caller supplied no memo. */
+function asMemo(value: unknown): Uint8Array | null {
+  return asOptional(value, (v) => {
+    if (v instanceof Uint8Array) return v;
+    throw new ValidationError(
+      `Expected bytes for "memo", got ${JSON.stringify(v)}. The deployed contract may not match this SDK version.`,
+    );
+  });
+}
+
 function parseReceipt(value: unknown): Receipt {
   const raw = asRecord(value, "Receipt");
   return {
     count: asNumber(raw["count"], "count"),
     total: asBigInt(raw["total"], "total"),
+    memo: asMemo(raw["memo"]),
+  };
+}
+
+function parseEqualSplit(value: unknown): EqualSplitReceipt {
+  const raw = asRecord(value, "EqualSplitReceipt");
+  return {
+    count: asNumber(raw["count"], "count"),
+    total: asBigInt(raw["total"], "total"),
+    amountEach: asBigInt(raw["amount_each"], "amount_each"),
+    dust: asBigInt(raw["dust"], "dust"),
+    memo: asMemo(raw["memo"]),
   };
 }
 
@@ -152,6 +190,66 @@ export class BatchPayoutClient extends BaseClient {
   }
 
   /**
+   * Splits `total` equally across recipients, paying any remainder (the dust)
+   * to the last recipient so the payouts sum to exactly `total`.
+   *
+   * Returns an {@link EqualSplitReceipt} showing `amountEach` and `dust`, so
+   * the split can be audited. Takes the same optional `onlyEoa` and `memo` as
+   * `execute`.
+   */
+  executeEqualSplit(args: {
+    funder: string;
+    token: string;
+    recipients: readonly string[];
+    total: bigint;
+    onlyEoa?: boolean;
+    memo?: Uint8Array | null;
+  }): Promise<PreparedCall<EqualSplitReceipt>> {
+    if (args.recipients.length === 0) {
+      throw new ValidationError("The recipient list is empty.");
+    }
+    requirePositive(args.total, "total");
+    const memo = memoToScVal(args.memo);
+    return this.prepare(
+      "execute_equal_split",
+      [
+        addr(args.funder),
+        addr(args.token),
+        vec(args.recipients.map((r) => addr(r))),
+        i128(args.total),
+        bool(args.onlyEoa ?? false),
+        memo,
+      ],
+      parseEqualSplit,
+    );
+  }
+
+  /**
+   * Totals an equal split without moving anything, as
+   * {@link BatchPayoutClient.executeEqualSplit} would. `memo` is always `null`
+   * here because a preview takes none.
+   */
+  previewEqual(args: {
+    recipients: readonly string[];
+    total: bigint;
+    onlyEoa?: boolean;
+  }): Promise<EqualSplitReceipt> {
+    if (args.recipients.length === 0) {
+      throw new ValidationError("The recipient list is empty.");
+    }
+    requirePositive(args.total, "total");
+    return this.read(
+      "preview_equal",
+      [
+        vec(args.recipients.map((r) => addr(r))),
+        i128(args.total),
+        bool(args.onlyEoa ?? false),
+      ],
+      parseEqualSplit,
+    );
+  }
+
+  /**
    * Splits `total` across recipients by basis-point `shares` (`10_000` = 100%).
    *
    * The shares must sum to exactly `10_000`, checked here before any RPC call,
@@ -227,13 +325,17 @@ export class BatchPayoutClient extends BaseClient {
    *
    * Runs exactly the checks `execute` does, so a preview that succeeds means
    * the batch will not be rejected for size, an invalid amount, or an
-   * overflowing total. Show this before asking for a signature.
+   * overflowing total, or (when `onlyEoa` is set) a smart-contract recipient.
+   * Show this before asking for a signature.
+   *
+   * `onlyEoa` defaults to `false`, matching `execute`. The contract requires
+   * the flag, so it is always sent (#572).
    */
-  preview(recipients: readonly Payment[]): Promise<Receipt> {
+  preview(recipients: readonly Payment[], onlyEoa = false): Promise<Receipt> {
     validate(recipients);
     return this.read(
       "preview",
-      [vec(recipients.map(paymentToScVal))],
+      [vec(recipients.map(paymentToScVal)), bool(onlyEoa)],
       parseReceipt,
     );
   }

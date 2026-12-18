@@ -93,6 +93,27 @@ export class StreamClient extends BaseClient {
   }
 
   /**
+   * Withdraws accrued funds to `destination` instead of the recipient, returning
+   * the amount taken. Recipient only, same rules as {@link StreamClient.withdraw}.
+   *
+   * Omit `amount` to withdraw everything currently available. `destination`
+   * may be the recipient itself; it may not be the stream contract.
+   */
+  withdrawTo(
+    destination: string,
+    amount?: bigint | null,
+  ): Promise<PreparedCall<bigint>> {
+    if (amount !== undefined && amount !== null) {
+      requirePositive(amount, "withdrawal amount");
+    }
+    return this.prepare(
+      "withdraw_to",
+      [addr(destination), optionI128(amount ?? null)],
+      parseAmount,
+    );
+  }
+
+  /**
    * Cancels the stream: settles what has accrued to the recipient and returns
    * the rest to the sender. Sender only, and only if created cancellable.
    */
@@ -110,6 +131,19 @@ export class StreamClient extends BaseClient {
   topUp(amount: bigint): Promise<PreparedCall<void>> {
     requirePositive(amount, "top-up amount");
     return this.prepare("top_up", [i128(amount)], asVoid);
+  }
+
+  /**
+   * Adds funds on behalf of `funder`, extending `stop` by the span they buy.
+   *
+   * Unlike {@link StreamClient.topUp}, the tokens come from `funder`, who must
+   * authorize the call. Funding confers no rights over the stream; a cancel
+   * still refunds the sender. `amount` must be a multiple of `ratePerSecond`,
+   * as with `topUp`.
+   */
+  topUpFrom(funder: string, amount: bigint): Promise<PreparedCall<void>> {
+    requirePositive(amount, "top-up amount");
+    return this.prepare("top_up_from", [addr(funder), i128(amount)], asVoid);
   }
 
   /** Extends `stop`, pulling the additional funds the longer span requires. */

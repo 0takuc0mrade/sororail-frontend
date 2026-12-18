@@ -170,3 +170,43 @@ describe("StreamClient.remaining", () => {
     expect(rpc.simulateTransaction).toHaveBeenCalledTimes(1);
   });
 });
+
+// ---------------------------------------------------------------------------
+// withdrawTo and topUpFrom (#577)
+// ---------------------------------------------------------------------------
+
+function scValType(val: xdr.ScVal): string {
+  return (val as any).type ?? (val as any).switch?.()?.name;
+}
+
+describe("StreamClient.withdrawTo", () => {
+  it("rejects a non-positive amount before RPC", () => {
+    expect(() => new StreamClient(clientOptions).withdrawTo(PAYEE, 0n)).toThrow(ValidationError);
+    expect(rpc.simulateTransaction).not.toHaveBeenCalled();
+  });
+
+  it("encodes the destination and optional amount, and decodes the amount taken", async () => {
+    rpc.simulateTransaction.mockResolvedValue(simulation(nativeToScVal(500n, { type: "i128" })));
+    const call = await new StreamClient(clientOptions).withdrawTo(PAYER, 500n);
+    const invocation = contractInvocation(call);
+    expect(invocation.functionName.toString()).toBe("withdraw_to");
+    expect(invocation.args).toHaveLength(2);
+    expect(scValType(invocation.args[0]!)).toBe("scvAddress");
+    expect(await call.simulate()).toBe(500n);
+  });
+});
+
+describe("StreamClient.topUpFrom", () => {
+  it("rejects a non-positive amount before RPC", () => {
+    expect(() => new StreamClient(clientOptions).topUpFrom(PAYER, 0n)).toThrow(ValidationError);
+    expect(rpc.simulateTransaction).not.toHaveBeenCalled();
+  });
+
+  it("encodes the funder and amount", async () => {
+    const call = await new StreamClient(clientOptions).topUpFrom(PAYER, RATE);
+    const invocation = contractInvocation(call);
+    expect(invocation.functionName.toString()).toBe("top_up_from");
+    expect(invocation.args).toHaveLength(2);
+    expect(scValType(invocation.args[0]!)).toBe("scvAddress");
+  });
+});
