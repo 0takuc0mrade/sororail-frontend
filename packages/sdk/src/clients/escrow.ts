@@ -164,6 +164,23 @@ export class EscrowClient extends BaseClient {
     return this.prepare('resolve', [u32(splitBps)], asVoid);
   }
 
+  /**
+   * Resolves a disputed escrow once {@link Escrow.disputeTimeout} has passed,
+   * without waiting for the arbiter to act. Either party may call.
+   *
+   * @param caller The account to authorize the call as. Defaults to this
+   *   client's `publicKey`.
+   */
+  resolveTimeout(caller?: string): Promise<PreparedCall<void>> {
+    const resolvedCaller = caller ?? this.options.publicKey;
+    if (!resolvedCaller) {
+      throw new ValidationError(
+        'resolveTimeout needs a caller address. Pass one explicitly, or construct this client with a publicKey.'
+      );
+    }
+    return this.prepare('resolve_timeout', [addr(resolvedCaller)], asVoid);
+  }
+
   /** The current lifecycle position. */
   state(): Promise<EscrowStateName> {
     return this.read('state', [], parseState);

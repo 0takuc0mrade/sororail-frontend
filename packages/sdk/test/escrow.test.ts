@@ -252,3 +252,34 @@ describe('EscrowClient.cancel', () => {
     await expect(client.cancel()).rejects.toThrow(ValidationError);
   });
 });
+
+describe('EscrowClient.resolveTimeout', () => {
+  beforeEach(() => {
+    mockRpc();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("defaults the caller to the client's publicKey", async () => {
+    const call = await new EscrowClient(clientOptions).resolveTimeout();
+
+    const invocation = contractInvocation(call);
+    expect(invocation.functionName.toString()).toBe('resolve_timeout');
+    expect(invocation.args).toHaveLength(1);
+    expect(Address.fromScVal(invocation.args[0]!).toString()).toBe(PAYER);
+  });
+
+  it('encodes an explicit caller', async () => {
+    const call = await new EscrowClient(clientOptions).resolveTimeout(ARBITER);
+
+    const invocation = contractInvocation(call);
+    expect(Address.fromScVal(invocation.args[0]!).toString()).toBe(ARBITER);
+  });
+
+  it('rejects when no caller is given and publicKey is not set', () => {
+    const client = new EscrowClient({ ...clientOptions, publicKey: undefined });
+    expect(() => client.resolveTimeout()).toThrow(ValidationError);
+    expect(() => client.resolveTimeout()).toThrow(/caller/);
+  });
+});
