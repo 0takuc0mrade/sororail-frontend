@@ -68,6 +68,7 @@ export function usePositionCounts(): Record<PositionKind, number> {
 export function usePositionPolling(refresh: () => void | Promise<void>) {
   useEffect(() => {
     let active = false;
+    let interval: number | null = null;
     const poll = () => {
       if (document.visibilityState !== "visible" || active) return;
       active = true;
@@ -75,11 +76,28 @@ export function usePositionPolling(refresh: () => void | Promise<void>) {
         active = false;
       });
     };
-    const interval = window.setInterval(poll, 15_000);
-    document.addEventListener("visibilitychange", poll);
-    return () => {
+    const startPolling = () => {
+      if (interval !== null) return;
+      interval = window.setInterval(poll, 15_000);
+    };
+    const stopPolling = () => {
+      if (interval === null) return;
       window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", poll);
+      interval = null;
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        stopPolling();
+        return;
+      }
+      startPolling();
+      poll();
+    };
+    if (document.visibilityState === "visible") startPolling();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      stopPolling();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [refresh]);
 }

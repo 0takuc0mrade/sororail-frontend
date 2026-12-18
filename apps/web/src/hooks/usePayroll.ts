@@ -25,6 +25,8 @@ import type { AddressBookEntry } from "@/lib/addressBook";
 import { estimatePayrollFee, type PayrollFeeEstimate } from "@/lib/payroll-fee";
 import { fetchTokenBalance, fetchTokenDecimals } from "@/lib/token";
 import { useWallet } from "@/lib/wallet";
+import { looksLikeContractId } from "@/lib/positions";
+import { useTokenMetadata } from "@/hooks/useTokenMetadata";
 
 export const MAX_VISIBLE_VALID_ROWS = 200;
 
@@ -38,6 +40,17 @@ export function usePayroll() {
   const { address, signer, connect } = useWallet();
   const { clientOptions } = useRpc();
   const [csv, setCsv] = useState("");
+  const [tokenMode, setTokenMode] = useState<"native" | "custom">("native");
+  const [customToken, setCustomToken] = useState("");
+  const selectedToken =
+    tokenMode === "native"
+      ? NATIVE_TOKEN
+      : customToken.trim();
+  const customTokenMetadata = useTokenMetadata(
+    tokenMode === "custom" && looksLikeContractId(selectedToken)
+      ? selectedToken
+      : undefined,
+  );
   const [cap, setCap] = useState<number | null>(null);
   const [capError, setCapError] = useState<unknown>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -56,6 +69,7 @@ export function usePayroll() {
   const [addressBook, setAddressBook] = useState<AddressBookEntry[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
   const previewSeq = useRef(0);
+  const estimateCache = useRef(new Map<string, Promise<bigint>>());
   // The token's decimals, read from the token contract. Amounts are scaled by
   // this, so nothing can be sent until it is known (#138).
   const [decimals, setDecimals] = useState<number | null>(null);
@@ -160,11 +174,15 @@ export function usePayroll() {
 
   // Read the token's decimals rather than assuming 7 (the decimals trap).
   useEffect(() => {
-    if (!address) return;
+    if (!address || (tokenMode === "custom" && !looksLikeContractId(selectedToken))) {
+      setDecimals(null);
+      setDecimalsError(tokenMode === "custom" && selectedToken ? new Error("Enter a valid token contract address.") : null);
+      return;
+    }
     let cancelled = false;
     setDecimals(null);
     setDecimalsError(null);
-    void fetchTokenDecimals(NATIVE_TOKEN, address)
+    void fetchTokenDecimals(selectedToken, address)
       .then((value) => {
         if (!cancelled) setDecimals(value);
       })
@@ -174,15 +192,19 @@ export function usePayroll() {
     return () => {
       cancelled = true;
     };
-  }, [address]);
+  }, [address, selectedToken, tokenMode]);
 
   // Re-read after every batch settles, so the next run sees what is left.
   useEffect(() => {
-    if (!address) return;
+    if (!address || (tokenMode === "custom" && !looksLikeContractId(selectedToken))) {
+      setBalance(null);
+      setBalanceError(tokenMode === "custom" && selectedToken ? new Error("Enter a valid token contract address.") : null);
+      return;
+    }
     let cancelled = false;
     setBalance(null);
     setBalanceError(null);
-    void fetchTokenBalance(NATIVE_TOKEN, address)
+    void fetchTokenBalance(selectedToken, address)
       .then((value) => {
         if (!cancelled) setBalance(value);
       })
@@ -192,7 +214,7 @@ export function usePayroll() {
     return () => {
       cancelled = true;
     };
-  }, [address, balanceNonce]);
+  }, [address, balanceNonce, selectedToken, tokenMode]);
 
   // Everything below derives from `parsed`, and a payroll can run to thousands
   // of lines, so each value is memoised: a keystroke in the textarea that
@@ -278,8 +300,22 @@ export function usePayroll() {
       // Each chunk is its own transaction: total their simulated fees (#424).
       const fee = address
         ? await estimatePayrollFee(batches, async (chunk) => {
-            const call = await client.execute({ funder: address, token: NATIVE_TOKEN, recipients: chunk });
-            return (await call.simulateWithResources()).resources.resourceFee;
+            const key = JSON.stringify({
+              funder: address,
+              token: selectedToken,
+              recipients: chunk.map((payment) => ({ to: payment.to, amount: payment.amount.toString() })),
+            });
+            const cached = estimateCache.current.get(key);
+            if (cached) return cached;
+            const pending = (async () => {
+              const call = await client.execute({ funder: address, token: selectedToken, recipients: chunk });
+              return (await call.simulateWithResources()).resources.resourceFee;
+            })();
+            estimateCache.current.set(key, pending);
+            pending.catch(() => {
+              estimateCache.current.delete(key);
+            });
+            return pending;
           })
         : null;
       if (seq === previewSeq.current) {
@@ -294,7 +330,7 @@ export function usePayroll() {
         setPreviewError(error);
       }
     }
-  }, [batches, client, address]);
+  }, [batches, client, address, selectedToken]);
 
   async function send() {
     if (!signer || !address) {
@@ -359,7 +395,7 @@ export function usePayroll() {
         };
         const call = await client.execute({
           funder: address,
-          token: NATIVE_TOKEN,
+          token: selectedToken,
           recipients: chunk,
         });
         const result = await call.signAndSend(tracked);
@@ -412,6 +448,12 @@ export function usePayroll() {
     signer,
     connect,
     csv,
+    tokenMode,
+    setTokenMode,
+    customToken,
+    setCustomToken,
+    selectedToken,
+    customTokenMetadata,
     editCsv,
     loadCsvFile,
     downloadTemplate,
