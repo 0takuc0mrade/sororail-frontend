@@ -31,6 +31,13 @@ vi.mock("@sororail/sdk", async (importOriginal) => {
 vi.mock("@/lib/token", () => ({
   fetchTokenDecimals,
   fetchTokenBalance,
+  // usePayroll reads decimals through the shared metadata cache (#618).
+  fetchTokenMetadata: (tokenId: string) =>
+    Promise.resolve(fetchTokenDecimals(tokenId)).then((decimals: number) => ({
+      symbol: "XLM",
+      name: "Stellar Lumens",
+      decimals,
+    })),
 }));
 
 vi.mock("@/lib/wallet", () => ({

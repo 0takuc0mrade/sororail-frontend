@@ -23,7 +23,7 @@ import {
 import { usePayrollDraft } from "@/lib/payrollDraft";
 import type { AddressBookEntry } from "@/lib/addressBook";
 import { estimatePayrollFee, type PayrollFeeEstimate } from "@/lib/payroll-fee";
-import { fetchTokenBalance, fetchTokenDecimals } from "@/lib/token";
+import { fetchTokenBalance, fetchTokenMetadata } from "@/lib/token";
 import { useWallet } from "@/lib/wallet";
 import { looksLikeContractId } from "@/lib/positions";
 import { useTokenMetadata } from "@/hooks/useTokenMetadata";
@@ -182,8 +182,8 @@ export function usePayroll() {
     let cancelled = false;
     setDecimals(null);
     setDecimalsError(null);
-    void fetchTokenDecimals(selectedToken, address)
-      .then((value) => {
+    void fetchTokenMetadata(selectedToken)
+      .then(({ decimals: value }) => {
         if (!cancelled) setDecimals(value);
       })
       .catch((error) => {
