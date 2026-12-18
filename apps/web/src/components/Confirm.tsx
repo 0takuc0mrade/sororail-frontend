@@ -33,6 +33,7 @@ export function Confirm({
   fee,
   danger = false,
   busy = false,
+  disabled = false,
   error = null,
   onConfirm,
   onCancel,
@@ -50,6 +51,7 @@ export function Confirm({
   fee?: NetworkFeeState;
   danger?: boolean;
   busy?: boolean;
+  disabled?: boolean;
   error?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
@@ -182,7 +184,7 @@ export function Confirm({
             type="button"
             className={danger ? "button--danger" : "button--primary"}
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || disabled}
           >
             {busy ? "Waiting for wallet…" : confirmLabel}
           </button>

@@ -32,6 +32,7 @@ export const ErrorCode = {
   DeadlinePassed: 12,
   InsufficientBalance: 13,
   InvalidDuration: 14,
+  IdenticalParties: 15,
 
   // ----- escrow: 20–39 -----
   EscrowNotFundable: 20,
@@ -40,6 +41,11 @@ export const ErrorCode = {
   EscrowNoArbiter: 23,
   EscrowNotDisputed: 24,
   EscrowAlreadyDisputed: 25,
+  EscrowNotCancellable: 26,
+  EscrowArbiterNotNeutral: 27,
+  EscrowNoDisputeTimeout: 28,
+  EscrowDisputeTimeoutNotReached: 29,
+  EscrowBalanceMismatch: 30,
 
   // ----- stream: 40–59 -----
   StreamNotFound: 40,
@@ -55,18 +61,24 @@ export const ErrorCode = {
   VestingRevoked: 63,
   VestingCliffAfterEnd: 64,
   VestingNothingToClaim: 65,
+  VestingScheduleOverflow: 66,
+  VestingTooManyCheckpoints: 67,
 
   // ----- recurring: 80–99 -----
   RecurringNotFound: 80,
   RecurringCancelled: 81,
   RecurringPeriodNotElapsed: 82,
   RecurringExhausted: 83,
+  RecurringPaused: 84,
+  RecurringNotPaused: 85,
+  RecurringInsufficientAllowance: 86,
 
   // ----- batch_payout: 100–119 -----
   BatchEmpty: 100,
   BatchTooLarge: 101,
   // 102 was `BatchDuplicateRecipient`, removed before release and left burned.
   // Duplicate detection belongs in CSV import, not on-chain.
+  BatchRecipientIsContract: 103,
 } as const;
 
 export type ErrorCodeName = keyof typeof ErrorCode;
@@ -101,6 +113,8 @@ export const errorMessages: Record<ErrorCodeName, string> = {
   DeadlinePassed: "The deadline has already passed.",
   InsufficientBalance: "There is not enough balance to cover this.",
   InvalidDuration: "The duration must be greater than zero.",
+  IdenticalParties:
+    "The two parties must be different addresses. Choose a different account for one of them.",
 
   EscrowNotFundable:
     "This escrow cannot be funded — it has already been funded or closed.",
@@ -110,6 +124,15 @@ export const errorMessages: Record<ErrorCodeName, string> = {
     "This escrow was created without an arbiter, so it cannot be disputed.",
   EscrowNotDisputed: "This escrow is not in dispute, so there is nothing to resolve.",
   EscrowAlreadyDisputed: "This escrow is already in dispute.",
+  EscrowNotCancellable: "Only an escrow that has not been funded can be cancelled.",
+  EscrowArbiterNotNeutral:
+    "The arbiter must be a third party, not the depositor or the beneficiary. Choose a different arbiter.",
+  EscrowNoDisputeTimeout:
+    "This escrow has no dispute timeout, so it cannot be resolved by timeout. Ask the arbiter to resolve the dispute.",
+  EscrowDisputeTimeoutNotReached:
+    "The dispute timeout has not passed yet. Wait for it to pass, or ask the arbiter to resolve the dispute.",
+  EscrowBalanceMismatch:
+    "The escrow did not receive the full amount. Check the token transfer and fund it again with the exact amount.",
 
   StreamNotFound: "No stream was found.",
   StreamCancelled: "This stream has been cancelled and can no longer be changed.",
@@ -124,6 +147,9 @@ export const errorMessages: Record<ErrorCodeName, string> = {
   VestingRevoked: "This grant has already been revoked.",
   VestingCliffAfterEnd: "The cliff cannot fall after the end of the schedule.",
   VestingNothingToClaim: "There is nothing vested left to claim right now.",
+  VestingScheduleOverflow:
+    "The start date plus the duration is too far in the future for the contract to represent. Use an earlier start or a shorter duration.",
+  VestingTooManyCheckpoints: "This schedule would have too many unlock points. Use fewer, longer periods.",
 
   RecurringNotFound: "No recurring authorization was found.",
   RecurringCancelled: "This subscription has been cancelled.",
@@ -131,8 +157,14 @@ export const errorMessages: Record<ErrorCodeName, string> = {
     "The next charge is not due yet. Skipped periods are not billable later.",
   RecurringExhausted:
     "This subscription has taken all the charges it was authorized for.",
+  RecurringPaused: "This subscription is paused. Resume it before charging.",
+  RecurringNotPaused: "This subscription is not paused, so there is nothing to resume.",
+  RecurringInsufficientAllowance:
+    "The payer's token allowance to this contract is below the charge amount. Ask the payer to raise the allowance, then try again.",
 
   BatchEmpty: "The payment list is empty.",
   BatchTooLarge:
     "The payment list is longer than the contract allows. Split it into smaller batches — call maxRecipients() for the limit.",
+  BatchRecipientIsContract:
+    "One of the recipients is a smart-contract address, but only regular accounts can be paid here. Remove that recipient or pay it from a regular account.",
 };

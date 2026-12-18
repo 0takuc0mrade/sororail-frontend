@@ -37,6 +37,7 @@ export function StreamCard({
   const [topUpAmount, setTopUpAmount] = useState("");
   const [topUpError, setTopUpError] = useState<string | null>(null);
   const [extendDate, setExtendDate] = useState("");
+  const [extendError, setExtendError] = useState<string | null>(null);
   const [done, setDone] = useState<{ text: string; hash: string } | null>(null);
   const [now, setNow] = useState<bigint>(() => BigInt(Math.floor(Date.now() / 1000)));
 
@@ -103,8 +104,32 @@ export function StreamCard({
           err instanceof Error ? err.message : "Invalid amount for top-up"
         );
       }
+
+      function toDatetimeLocal(seconds: bigint): string {
+        const date = new Date(Number(seconds) * 1000);
+        const offset = date.getTimezoneOffset() * 60_000;
+        return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+      }
+
+      function validateExtendDate(value: string, stop: bigint): string | null {
+        if (!value) return "Choose a new end date.";
+        const timestamp = new Date(value).getTime();
+        if (!Number.isFinite(timestamp)) return "Choose a valid end date.";
+        if (BigInt(Math.floor(timestamp / 1000)) <= stop) {
+          return "The new end date must be later than the current stop time.";
+        }
+        return null;
+      }
+
     } else {
-      const ts = BigInt(Math.floor(new Date(extendDate).getTime() / 1000));
+      const timestamp = new Date(extendDate).getTime();
+      if (!extendDate || !Number.isFinite(timestamp)) {
+        throw new Error("Choose a new end date.");
+      }
+      const ts = BigInt(Math.floor(timestamp / 1000));
+      if (ts <= stream!.stop) {
+        throw new Error("The new end date must be later than the current stop time.");
+      }
       call = await client.extend(ts);
       successText = "Stream end date extended.";
     }
@@ -246,7 +271,10 @@ export function StreamCard({
                   disabled={!isSender || Boolean(s.cancelledAt) || ended}
                   aria-disabled={!isSender || Boolean(s.cancelledAt) || ended}
                   aria-describedby={!isSender ? senderHintId : s.cancelledAt || ended ? endedHintId : undefined}
-                  onClick={() => setPending("extend")}
+                  onClick={() => {
+                    setExtendError(null);
+                    setPending("extend");
+                  }}
                 >
                   Extend
                 </button>
@@ -372,12 +400,25 @@ export function StreamCard({
                   {
                     label: "New end date",
                     value: (
-                      <input
-                        type="datetime-local"
-                        value={extendDate}
-                        onChange={(e) => setExtendDate(e.target.value)}
-                        className="input"
-                      />
+                      <div>
+                        <input
+                          type="datetime-local"
+                          min={toDatetimeLocal(s.stop)}
+                          value={extendDate}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            setExtendDate(value);
+                            setExtendError(validateExtendDate(value, s.stop));
+                          }}
+                          className="input"
+                          aria-invalid={Boolean(extendError)}
+                        />
+                        {extendError ? (
+                          <div className="small text-danger" role="alert">
+                            {extendError}
+                          </div>
+                        ) : null}
+                      </div>
                     ),
                   },
                   { label: "Contract", value: <Address value={position.contractId} /> },
@@ -385,11 +426,13 @@ export function StreamCard({
                 irreversible="Funds covering the extra span are pulled from your account immediately. The new stop time must be later than the current one."
                 confirmLabel="Extend"
                 busy={busy}
+                disabled={!extendDate || Boolean(extendError)}
                 error={actionError ? <ErrorNotice error={actionError} /> : null}
                 onConfirm={() => void run("extend")}
                 onCancel={() => {
                   setPending(null);
                   setExtendDate("");
+                  setExtendError(null);
                   clearActionError();
                 }}
               />

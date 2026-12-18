@@ -21,6 +21,11 @@ export default function PayrollPage() {
     connect,
     csv,
     editCsv,
+    tokenMode,
+    setTokenMode,
+    customToken,
+    setCustomToken,
+    customTokenMetadata,
     loadCsvFile,
     downloadTemplate,
     addressBook,
@@ -85,6 +90,44 @@ export default function PayrollPage() {
       <AddressBook entries={addressBook} onChange={setAddressBook} />
 
       <div className="card stack stack--tight">
+        <h2 id="payroll-token-heading">Payment token</h2>
+        <div className="field">
+          <label className="label" htmlFor="payroll-token-mode">Token</label>
+          <select
+            id="payroll-token-mode"
+            value={tokenMode}
+            onChange={(event) => setTokenMode(event.target.value as "native" | "custom")}
+          >
+            <option value="native">XLM (native)</option>
+            <option value="custom">Custom token contract</option>
+          </select>
+        </div>
+        {tokenMode === "custom" ? (
+          <>
+            <div className="field">
+              <label className="label" htmlFor="payroll-custom-token">Token contract address</label>
+              <input
+                id="payroll-custom-token"
+                value={customToken}
+                onChange={(event) => setCustomToken(event.target.value)}
+                placeholder="C..."
+                spellCheck={false}
+              />
+            </div>
+            {customTokenMetadata.status === "ready" ? (
+              <p className="small muted m-0">
+                {customTokenMetadata.metadata.symbol} · {customTokenMetadata.metadata.name} · {customTokenMetadata.metadata.decimals} decimals
+              </p>
+            ) : customTokenMetadata.status === "loading" ? (
+              <p className="small muted m-0" role="status">Reading token details…</p>
+            ) : customTokenMetadata.status === "error" ? (
+              <p className="small text-danger m-0" role="alert">That contract is not a valid token.</p>
+            ) : null}
+          </>
+        ) : (
+          <p className="small muted m-0">XLM · Stellar Lumens (native) · 7 decimals</p>
+        )}
+
         <h2 id="recipients-heading">Recipients</h2>
         <p className="small muted m-0">
           One per line: <code>account address, amount</code>. Lines starting

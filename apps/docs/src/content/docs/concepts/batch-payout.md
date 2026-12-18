@@ -111,3 +111,9 @@ require the chunking example to be verified. The `batch-payout.ts` example in
 `packages/sdk/examples/` runs against a live testnet deployment, reads the
 real cap, chunks a payroll that is one entry over two full batches, and asserts
 that all three resulting chunks land correctly.
+
+## Equal split with dust
+
+`executeEqualSplit` divides `total` evenly across recipients. The remainder (`dust`, always smaller than the recipient count) goes to the last recipient, so the payouts sum to exactly `total`. `previewEqual` returns the same split without moving funds. Both accept `onlyEoa` and `memo`, as `execute` does.
+
+`Receipt.memo` now carries the memo the contract echoes back, or `null` when none was supplied.

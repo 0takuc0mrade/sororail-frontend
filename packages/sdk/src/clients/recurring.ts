@@ -10,9 +10,10 @@ import {
   asRecord,
   asString,
   asVoid,
-  i128,
   optionU32,
+  optionU64,
   u64,
+  i128,
 } from "../utils/scval.js";
 import { BaseClient, type PreparedCall } from "./base.js";
 
@@ -28,6 +29,13 @@ function parseAuthorization(value: unknown): Authorization {
     periodsCharged: asNumber(raw["periods_charged"], "periods_charged"),
     nextChargeableAt: asBigInt(raw["next_chargeable_at"], "next_chargeable_at"),
     cancelled: asBoolean(raw["cancelled"], "cancelled"),
+    validUntil: asOptional(raw["valid_until"], (v) => asBigInt(v, "valid_until")),
+    maxAmount: asOptional(raw["max_amount"], (v) => asBigInt(v, "max_amount")),
+    pendingAmountPerPeriod: asOptional(raw["pending_amount_per_period"], (v) =>
+      asBigInt(v, "pending_amount_per_period"),
+    ),
+    totalCharged: asBigInt(raw["total_charged"], "total_charged"),
+    pausedAt: asOptional(raw["paused_at"], (v) => asBigInt(v, "paused_at")),
   };
 }
 
@@ -63,6 +71,11 @@ export class RecurringClient extends BaseClient {
     periodSeconds: bigint;
     /** Cap on the number of charges. Omit for open-ended. */
     maxPeriods?: number | null;
+    /**
+     * Ledger timestamp in seconds after which no charge may be taken. Omit for
+     * no expiry.
+     */
+    validUntil?: bigint | null;
   }): Promise<PreparedCall<void>> {
     requirePositive(args.amountPerPeriod, "amount per period");
     requirePositive(args.periodSeconds, "period");
@@ -82,9 +95,39 @@ export class RecurringClient extends BaseClient {
         i128(args.amountPerPeriod),
         u64(args.periodSeconds),
         optionU32(args.maxPeriods ?? null),
+        optionU64(args.validUntil ?? null),
       ],
       asVoid,
     );
+  }
+
+  /**
+   * Suspends charges until {@link RecurringClient.resume}. Requires the payer's
+   * signature. The allowance and the schedule are left untouched.
+   */
+  pause(): Promise<PreparedCall<void>> {
+    return this.prepare("pause", [], asVoid);
+  }
+
+  /**
+   * Resumes a paused authorization. Requires the payer's signature. The paused
+   * time is added to the schedule, so the payer is not charged the moment they
+   * resume.
+   */
+  resume(): Promise<PreparedCall<void>> {
+    return this.prepare("resume", [], asVoid);
+  }
+
+  /**
+   * Changes the amount per period, effective from the next period. Requires the
+   * payer's signature. The period already due keeps the old amount.
+   *
+   * @param newAmount The new amount, in the token's smallest unit. Must be
+   *   greater than zero, and no more than the cap set on the authorization.
+   */
+  updateAmount(newAmount: bigint): Promise<PreparedCall<void>> {
+    requirePositive(newAmount, "amount per period");
+    return this.prepare("update_amount", [i128(newAmount)], asVoid);
   }
 
   /**
@@ -122,6 +165,16 @@ export class RecurringClient extends BaseClient {
     return this.read("remaining_periods", [], (v) =>
       asOptional(v, (inner) => asNumber(inner, "remaining_periods")),
     );
+  }
+
+  /** How many charges have been taken so far. */
+  chargesMade(): Promise<number> {
+    return this.read("charges_made", [], (v) => asNumber(v, "charges_made"));
+  }
+
+  /** Cumulative amount charged so far, in the token's smallest unit (includes charges made after an amount change). */
+  totalCharged(): Promise<bigint> {
+    return this.read("total_charged", [], (v) => asBigInt(v, "total_charged"));
   }
 
   /** The full authorization record. */

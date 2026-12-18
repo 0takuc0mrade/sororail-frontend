@@ -100,12 +100,15 @@ export {
 } from "./types/index.js";
 export type {
   Authorization,
+  EqualSplitReceipt,
   Escrow,
   EscrowStateName,
   Grant,
+  MultiTokenPayment,
   Payment,
   Receipt,
   Stream,
+  WeightedShare,
 } from "./types/index.js";
 
 export {
