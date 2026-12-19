@@ -1,6 +1,6 @@
-import { ValidationError } from "../errors/index.js";
-import type { Authorization } from "../types/index.js";
-import { requirePositive } from "../utils/amounts.js";
+import { ValidationError } from '../errors/index.js';
+import type { Authorization } from '../types/index.js';
+import { requirePositive } from '../utils/amounts.js';
 import {
   addr,
   asBigInt,
@@ -14,28 +14,28 @@ import {
   optionU64,
   u64,
   i128,
-} from "../utils/scval.js";
-import { BaseClient, type PreparedCall } from "./base.js";
+} from '../utils/scval.js';
+import { BaseClient, type PreparedCall } from './base.js';
 
 function parseAuthorization(value: unknown): Authorization {
-  const raw = asRecord(value, "Authorization");
+  const raw = asRecord(value, 'Authorization');
   return {
-    payer: asString(raw["payer"], "payer"),
-    payee: asString(raw["payee"], "payee"),
-    token: asString(raw["token"], "token"),
-    amountPerPeriod: asBigInt(raw["amount_per_period"], "amount_per_period"),
-    periodSeconds: asBigInt(raw["period_seconds"], "period_seconds"),
-    maxPeriods: asOptional(raw["max_periods"], (v) => asNumber(v, "max_periods")),
-    periodsCharged: asNumber(raw["periods_charged"], "periods_charged"),
-    nextChargeableAt: asBigInt(raw["next_chargeable_at"], "next_chargeable_at"),
-    cancelled: asBoolean(raw["cancelled"], "cancelled"),
-    validUntil: asOptional(raw["valid_until"], (v) => asBigInt(v, "valid_until")),
-    maxAmount: asOptional(raw["max_amount"], (v) => asBigInt(v, "max_amount")),
-    pendingAmountPerPeriod: asOptional(raw["pending_amount_per_period"], (v) =>
-      asBigInt(v, "pending_amount_per_period"),
+    payer: asString(raw['payer'], 'payer'),
+    payee: asString(raw['payee'], 'payee'),
+    token: asString(raw['token'], 'token'),
+    amountPerPeriod: asBigInt(raw['amount_per_period'], 'amount_per_period'),
+    periodSeconds: asBigInt(raw['period_seconds'], 'period_seconds'),
+    maxPeriods: asOptional(raw['max_periods'], (v) => asNumber(v, 'max_periods')),
+    periodsCharged: asNumber(raw['periods_charged'], 'periods_charged'),
+    nextChargeableAt: asBigInt(raw['next_chargeable_at'], 'next_chargeable_at'),
+    cancelled: asBoolean(raw['cancelled'], 'cancelled'),
+    validUntil: asOptional(raw['valid_until'], (v) => asBigInt(v, 'valid_until')),
+    maxAmount: asOptional(raw['max_amount'], (v) => asBigInt(v, 'max_amount')),
+    pendingAmountPerPeriod: asOptional(raw['pending_amount_per_period'], (v) =>
+      asBigInt(v, 'pending_amount_per_period')
     ),
-    totalCharged: asBigInt(raw["total_charged"], "total_charged"),
-    pausedAt: asOptional(raw["paused_at"], (v) => asBigInt(v, "paused_at")),
+    totalCharged: asBigInt(raw['total_charged'], 'total_charged'),
+    pausedAt: asOptional(raw['paused_at'], (v) => asBigInt(v, 'paused_at')),
   };
 }
 
@@ -77,17 +77,17 @@ export class RecurringClient extends BaseClient {
      */
     validUntil?: bigint | null;
   }): Promise<PreparedCall<void>> {
-    requirePositive(args.amountPerPeriod, "amount per period");
-    requirePositive(args.periodSeconds, "period");
+    requirePositive(args.amountPerPeriod, 'amount per period');
+    requirePositive(args.periodSeconds, 'period');
     if (args.maxPeriods !== undefined && args.maxPeriods !== null) {
       if (!Number.isInteger(args.maxPeriods) || args.maxPeriods < 1) {
         throw new ValidationError(
-          "maxPeriods must be a whole number of at least 1, or omitted for open-ended.",
+          'maxPeriods must be a whole number of at least 1, or omitted for open-ended.'
         );
       }
     }
     return this.prepare(
-      "authorize",
+      'authorize',
       [
         addr(args.payer),
         addr(args.payee),
@@ -97,7 +97,7 @@ export class RecurringClient extends BaseClient {
         optionU32(args.maxPeriods ?? null),
         optionU64(args.validUntil ?? null),
       ],
-      asVoid,
+      asVoid
     );
   }
 
@@ -106,7 +106,7 @@ export class RecurringClient extends BaseClient {
    * signature. The allowance and the schedule are left untouched.
    */
   pause(): Promise<PreparedCall<void>> {
-    return this.prepare("pause", [], asVoid);
+    return this.prepare('pause', [], asVoid);
   }
 
   /**
@@ -115,7 +115,7 @@ export class RecurringClient extends BaseClient {
    * resume.
    */
   resume(): Promise<PreparedCall<void>> {
-    return this.prepare("resume", [], asVoid);
+    return this.prepare('resume', [], asVoid);
   }
 
   /**
@@ -126,8 +126,8 @@ export class RecurringClient extends BaseClient {
    *   greater than zero, and no more than the cap set on the authorization.
    */
   updateAmount(newAmount: bigint): Promise<PreparedCall<void>> {
-    requirePositive(newAmount, "amount per period");
-    return this.prepare("update_amount", [i128(newAmount)], asVoid);
+    requirePositive(newAmount, 'amount per period');
+    return this.prepare('update_amount', [i128(newAmount)], asVoid);
   }
 
   /**
@@ -135,12 +135,12 @@ export class RecurringClient extends BaseClient {
    * Callable by the payee.
    */
   charge(): Promise<PreparedCall<bigint>> {
-    return this.prepare("charge", [], (v) => asBigInt(v, "amount"));
+    return this.prepare('charge', [], (v) => asBigInt(v, 'amount'));
   }
 
   /** Cancels the authorization immediately. Either party may call. */
-  cancel(): Promise<PreparedCall<void>> {
-    return this.prepare("cancel", [addr(this.options.publicKey!)], asVoid);
+  async cancel(): Promise<PreparedCall<void>> {
+    return this.prepare('cancel', [addr(this.requirePublicKey())], asVoid);
   }
 
   /**
@@ -150,35 +150,33 @@ export class RecurringClient extends BaseClient {
    * {@link RecurringClient.isChargeable} for whether a charge would succeed.
    */
   nextChargeableAt(): Promise<bigint> {
-    return this.read("next_chargeable_at", [], (v) =>
-      asBigInt(v, "next_chargeable_at"),
-    );
+    return this.read('next_chargeable_at', [], (v) => asBigInt(v, 'next_chargeable_at'));
   }
 
   /** Whether a charge would succeed right now. */
   isChargeable(): Promise<boolean> {
-    return this.read("is_chargeable", [], (v) => asBoolean(v, "is_chargeable"));
+    return this.read('is_chargeable', [], (v) => asBoolean(v, 'is_chargeable'));
   }
 
   /** Charges still permitted under the cap, or `null` if open-ended. */
   remainingPeriods(): Promise<number | null> {
-    return this.read("remaining_periods", [], (v) =>
-      asOptional(v, (inner) => asNumber(inner, "remaining_periods")),
+    return this.read('remaining_periods', [], (v) =>
+      asOptional(v, (inner) => asNumber(inner, 'remaining_periods'))
     );
   }
 
   /** How many charges have been taken so far. */
   chargesMade(): Promise<number> {
-    return this.read("charges_made", [], (v) => asNumber(v, "charges_made"));
+    return this.read('charges_made', [], (v) => asNumber(v, 'charges_made'));
   }
 
   /** Cumulative amount charged so far, in the token's smallest unit (includes charges made after an amount change). */
   totalCharged(): Promise<bigint> {
-    return this.read("total_charged", [], (v) => asBigInt(v, "total_charged"));
+    return this.read('total_charged', [], (v) => asBigInt(v, 'total_charged'));
   }
 
   /** The full authorization record. */
   get(): Promise<Authorization> {
-    return this.read("get", [], parseAuthorization);
+    return this.read('get', [], parseAuthorization);
   }
 }
