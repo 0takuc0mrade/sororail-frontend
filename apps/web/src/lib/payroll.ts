@@ -6,6 +6,8 @@ import {
   type Payment,
 } from "@sororail/sdk";
 
+import { isValidEd25519PublicKey } from "./strkey";
+
 /** The scale `toStroops` assumes when the token's decimals are not known yet. */
 const DEFAULT_DECIMALS = 7;
 
@@ -123,7 +125,10 @@ export function parseCsv(text: string, decimals?: number): ParsedLine[] {
 
       const [to = "", amount = ""] = parts;
 
-      if (!/^G[A-Z2-7]{55}$/.test(to)) {
+      // Shape alone is not enough: a single mistyped character keeps the G…
+      // shape but fails the strkey checksum, so the row is rejected here
+      // instead of failing later on the contract (#613).
+      if (!isValidEd25519PublicKey(to)) {
         return { line, to, amount, error: "Not a valid account address (G…)" };
       }
       // Name the token's limit per row instead of leaving the precision loss to
