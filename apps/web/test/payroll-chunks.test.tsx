@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import PayrollPage from "../src/app/payroll/page";
 
-const ADDRESS = "GBRPYHIL2CI3WHZDTOOQFC6EB4KJJGUJSY3NXMOCLWEZDTWE47XLNZT7";
+const ADDRESS = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
 const A = `G${"A".repeat(55)}`;
 const B = `G${"B".repeat(55)}`;
 const C = `G${"C".repeat(55)}`;

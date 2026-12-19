@@ -1,13 +1,24 @@
 /**
  * Network and contract configuration.
  *
- * Testnet only, deliberately. The contracts are unaudited, and shipping a
- * network switcher that can reach mainnet would invite exactly the mistake
- * SECURITY.md asks people not to make.
+ * Defaults to testnet. The contracts are unaudited, and there is no network
+ * switcher in the UI: the passphrase is fixed at build time from configuration,
+ * never chosen by the user at runtime (see SECURITY.md).
  */
 import { parseEnv } from "./env";
 
-export const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
+/** The passphrase `Networks.TESTNET` uses. The fallback when nothing is configured. */
+export const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
+
+/**
+ * The network passphrase the app signs for and checks the RPC against (#611).
+ *
+ * Read from `NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE`. When that is unset the
+ * testnet passphrase is used, so the default build still targets testnet. See
+ * `.env.example` for the variable.
+ */
+export const NETWORK_PASSPHRASE =
+  process.env["NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE"]?.trim() || TESTNET_PASSPHRASE;
 
 const env = parseEnv({
   NEXT_PUBLIC_RPC_URL: process.env["NEXT_PUBLIC_RPC_URL"],

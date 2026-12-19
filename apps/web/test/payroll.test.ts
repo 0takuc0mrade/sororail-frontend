@@ -10,8 +10,8 @@ import {
   type ParsedLine,
 } from "../src/lib/payroll";
 
-const VALID_ADDR = "GBRPYHIL2CI3WHZDTOOQFC6EB4KJJGUJSY3NXMOCLWEZDTWE47XLNZT7";
-const ANOTHER_ADDR = "GBRPYHIL2CI3WHZDTOOQFC6EB4KJJGUJSY3NXMOCLWEZDTWE47XLNZT7";
+const VALID_ADDR = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
+const ANOTHER_ADDR = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
 
 describe("parseCsv", () => {
   it("parses valid CSV with address and amount", () => {
@@ -205,7 +205,7 @@ describe("splitCsvLine", () => {
   });
 
   it("handles complex real-world CSV line with address and amount", () => {
-    const addr = "GBRPYHIL2CI3WHZDTOOQFC6EB4KJJGUJSY3NXMOCLWEZDTWE47XLNZT7";
+    const addr = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
     expect(splitCsvLine(`"${addr}","100.50"`)).toEqual([addr, "100.50"]);
   });
 
@@ -317,7 +317,7 @@ describe("decimal precision per row (#423)", () => {
 });
 
 describe("mergeDuplicateRows (#420)", () => {
-  const OTHER = "GCKFBEIYTKP5RDBQMUQ5G5NB5Z7F6T5XHKXVZX4MKZVNQPRJVKQKJT3L";
+  const OTHER = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
 
   it("sums three rows where two share an address into the first occurrence", () => {
     const csv = `${VALID_ADDR},10\n${OTHER},5\n${VALID_ADDR},2.5`;
@@ -338,5 +338,19 @@ describe("mergeDuplicateRows (#420)", () => {
   it("returns the text unchanged when nothing repeats", () => {
     const csv = `${VALID_ADDR},1\n${OTHER},2`;
     expect(mergeDuplicateRows(csv, 7)).toEqual({ text: csv, merged: [] });
+  });
+});
+
+describe("parseCsv checksum (#613)", () => {
+  it("rejects an address whose checksum fails, even with a valid G… shape", () => {
+    // Last character changed from the valid key above: same shape, wrong checksum.
+    const [row] = parseCsv(`GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVA,10`);
+    expect(row!.error).toBe("Not a valid account address (G…)");
+    expect(row!.stroops).toBeUndefined();
+  });
+
+  it("accepts an address with a valid checksum", () => {
+    const [row] = parseCsv(`${ANOTHER_ADDR},10`);
+    expect(row!.error).toBeUndefined();
   });
 });
