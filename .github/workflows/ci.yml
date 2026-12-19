@@ -6,7 +6,7 @@ on:
   pull_request:
   # The integration job below only runs on these two.
   schedule:
-    - cron: "17 5 * * *"
+    - cron: '17 5 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -119,7 +119,7 @@ jobs:
   docs-links:
     name: docs links
     runs-on: ubuntu-latest
-    if: github.event_name != schedule
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
