@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Position } from "@/lib/positions";
-import { RPC_URL } from "@/lib/network";
-import type { ContractClientOptions as ClientOptions } from "@/lib/rpc";
-import { useRpc } from "@/lib/rpc-provider";
-import { enqueueRpcCall } from "@/lib/rpc-queue";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Position } from '@/lib/positions';
+import { RPC_URL } from '@/lib/network';
+import type { ContractClientOptions as ClientOptions } from '@/lib/rpc';
+import { useRpc } from '@/lib/rpc-provider';
+import { enqueueRpcCall } from '@/lib/rpc-queue';
 
 interface PositionClient {
   get(): Promise<unknown>;
@@ -13,9 +13,9 @@ export function usePositionCard<ClientType extends PositionClient>(
   ClientConstructor: new (opts: ClientOptions) => ClientType,
   position: Position,
   address: string | null,
-  onRefresh?: (client: ClientType, isCurrent: () => boolean) => Promise<void>,
+  onRefresh?: (client: ClientType, isCurrent: () => boolean) => Promise<void>
 ) {
-  type DataType = Awaited<ReturnType<ClientType["get"]>>;
+  type DataType = Awaited<ReturnType<ClientType['get']>>;
   const [data, setData] = useState<DataType | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -30,7 +30,7 @@ export function usePositionCard<ClientType extends PositionClient>(
   // are not reset on every render (#442).
   const client = useMemo(
     () => new ClientConstructor(clientOptions(position.contractId, address)),
-    [ClientConstructor, clientOptions, position.contractId, address],
+    [ClientConstructor, clientOptions, position.contractId, address]
   );
 
   // Reads do not need a wallet (#446): without one the client simulates from
@@ -58,7 +58,7 @@ export function usePositionCard<ClientType extends PositionClient>(
         setIsRefreshing(false);
       }
     }
-  }, [client, address, position.network, onRefresh]);
+  }, [client, position.network, onRefresh]);
 
   useEffect(() => {
     void refresh();

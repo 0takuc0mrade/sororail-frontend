@@ -23,6 +23,17 @@ export default [
     },
   },
   {
+    // Node scripts run outside the browser/TS ambient globals the other files get.
+    files: ['**/*.mjs'],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+        URL: 'readonly',
+      },
+    },
+  },
+  {
     ignores: [
       '**/dist/**',
       '**/build/**',

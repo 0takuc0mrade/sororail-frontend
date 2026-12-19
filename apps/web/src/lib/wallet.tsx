@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import type { FreighterSigner, Signer } from "@sororail/sdk";
+import type { FreighterSigner, Signer } from '@sororail/sdk';
 import {
   createContext,
   useCallback,
@@ -10,9 +10,9 @@ import {
   useRef,
   useState,
   type ReactNode,
-} from "react";
+} from 'react';
 
-import { NETWORK_PASSPHRASE, RPC_URL } from "./network";
+import { NETWORK_PASSPHRASE } from './network';
 
 /**
  * Wallet connection.
@@ -60,7 +60,7 @@ const WALLET_WATCH_INTERVAL_MS = 3_000;
 
 /** The network-mismatch message for `signer`, or `null` when it matches. */
 async function networkErrorFor(signer: FreighterSigner): Promise<string | null> {
-  const { NetworkMismatchError } = await import("@sororail/sdk");
+  const { NetworkMismatchError } = await import('@sororail/sdk');
   try {
     await signer.assertNetwork(NETWORK_PASSPHRASE);
     return null;
@@ -76,11 +76,11 @@ async function networkErrorFor(signer: FreighterSigner): Promise<string | null> 
  * Where an explicit Disconnect is remembered, so a reload or a new tab does
  * not silently reconnect a user who chose to disconnect (#129).
  */
-const DISCONNECTED_STORAGE_KEY = "sororail:wallet-disconnected";
+const DISCONNECTED_STORAGE_KEY = 'sororail:wallet-disconnected';
 
 function readDisconnected(): boolean {
   try {
-    return window.localStorage.getItem(DISCONNECTED_STORAGE_KEY) === "1";
+    return window.localStorage.getItem(DISCONNECTED_STORAGE_KEY) === '1';
   } catch {
     // Storage can be unavailable (private mode, blocked): fall back to
     // in-memory behaviour rather than failing to render.
@@ -90,7 +90,7 @@ function readDisconnected(): boolean {
 
 function writeDisconnected(value: boolean): void {
   try {
-    if (value) window.localStorage.setItem(DISCONNECTED_STORAGE_KEY, "1");
+    if (value) window.localStorage.setItem(DISCONNECTED_STORAGE_KEY, '1');
     else window.localStorage.removeItem(DISCONNECTED_STORAGE_KEY);
   } catch {
     /* Not persisted; the in-memory flag still applies for this page load. */
@@ -104,7 +104,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [networkError, setNetworkError] = useState<string | null>(null);
-  const [accountSwitch, setAccountSwitch] = useState<WalletState["accountSwitch"]>(null);
+  const [accountSwitch, setAccountSwitch] = useState<WalletState['accountSwitch']>(null);
   /**
    * Set when the user explicitly disconnects, to stop the restore effect below
    * immediately reconnecting them. Without it, Disconnect would appear to do
@@ -121,7 +121,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const connectSigner = useCallback((): Promise<FreighterSigner> => {
     if (!inFlightConnect.current) {
       inFlightConnect.current = (async () => {
-        const { FreighterSigner } = await import("@sororail/sdk");
+        const { FreighterSigner } = await import('@sororail/sdk');
         return FreighterSigner.connect();
       })().finally(() => {
         inFlightConnect.current = null;
@@ -140,11 +140,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setSigner(connected);
       setAccountSwitch(null);
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause
-          : new Error("Could not connect to a wallet."),
-      );
+      setError(cause instanceof Error ? cause : new Error('Could not connect to a wallet.'));
     } finally {
       setConnecting(false);
     }
@@ -167,7 +163,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     void (async () => {
       try {
-        const { SigningError } = await import("@sororail/sdk");
+        const { SigningError } = await import('@sororail/sdk');
         try {
           const restored = await connectSigner();
           if (!cancelled) setSigner(restored);
@@ -179,12 +175,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           throw cause;
         }
       } catch (cause) {
-        console.error("Failed to restore the wallet session", cause);
+        console.error('Failed to restore the wallet session', cause);
         if (!cancelled) {
           setError(
-            cause instanceof Error
-              ? cause
-              : new Error("Could not restore the wallet session."),
+            cause instanceof Error ? cause : new Error('Could not restore the wallet session.')
           );
         }
       }
@@ -232,13 +226,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     void check();
     const interval = window.setInterval(() => void check(), WALLET_WATCH_INTERVAL_MS);
     const onFocus = () => void check();
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
     };
   }, [signer]);
 
@@ -263,18 +257,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       connect,
       disconnect,
     }),
-    [signer, connecting, error, networkError, accountSwitch, connect, disconnect],
+    [signer, connecting, error, networkError, accountSwitch, connect, disconnect]
   );
 
-  return (
-    <WalletContext.Provider value={value}>{children}</WalletContext.Provider>
-  );
+  return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }
 
 export function useWallet(): WalletState {
   const context = useContext(WalletContext);
   if (!context) {
-    throw new Error("useWallet must be used inside a WalletProvider");
+    throw new Error('useWallet must be used inside a WalletProvider');
   }
   return context;
 }

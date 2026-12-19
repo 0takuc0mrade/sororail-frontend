@@ -1,25 +1,25 @@
-"use client";
+'use client';
 
-import { SigningError, StreamClient, toStroops } from "@sororail/sdk";
-import { useEffect, useState } from "react";
+import { accruedAt, SigningError, StreamClient, toStroops } from '@sororail/sdk';
+import { useEffect, useState } from 'react';
 
-import { Confirm } from "@/components/Confirm";
-import { ErrorNotice, SuccessNotice } from "@/components/Feedback";
-import { Address, Money } from "@/components/Money";
-import { usePositionPolling } from "@/components/PositionRegistry";
-import { PositionDetails, PositionRefresh } from "@/components/PositionCardTools";
-import { Figure, PositionCardShell } from "@/components/PositionCardShell";
-import { ActionRow } from "@/components/ReadOnly";
-import { AccrualChart } from "@/components/AccrualChart";
-import { Schedule } from "@/components/Schedule";
-import { useAsyncAction } from "@/hooks/useAsyncAction";
-import { usePositionCard } from "@/hooks/usePositionCard";
-import { useTokenMetadata } from "@/hooks/useTokenMetadata";
-import { streamStatus, type PositionStatus } from "@/lib/position-status";
-import type { Position } from "@/lib/positions";
-import { useWallet } from "@/lib/wallet";
-import { trackSubmit } from "@/lib/session-activity";
-import { NATIVE_TOKEN } from "@/lib/network";
+import { Confirm } from '@/components/Confirm';
+import { ErrorNotice, SuccessNotice } from '@/components/Feedback';
+import { Address, Money } from '@/components/Money';
+import { usePositionPolling } from '@/components/PositionRegistry';
+import { PositionDetails, PositionRefresh } from '@/components/PositionCardTools';
+import { Figure, PositionCardShell } from '@/components/PositionCardShell';
+import { ActionRow } from '@/components/ReadOnly';
+import { AccrualChart } from '@/components/AccrualChart';
+import { Schedule } from '@/components/Schedule';
+import { useAsyncAction } from '@/hooks/useAsyncAction';
+import { usePositionCard } from '@/hooks/usePositionCard';
+import { useTokenMetadata } from '@/hooks/useTokenMetadata';
+import { streamStatus, type PositionStatus } from '@/lib/position-status';
+import type { Position } from '@/lib/positions';
+import { useWallet } from '@/lib/wallet';
+import { trackSubmit } from '@/lib/session-activity';
+import { NATIVE_TOKEN } from '@/lib/network';
 
 /** One tracked stream: schedule, balances and its actions (moved from `streams/page.tsx`, #439). */
 export function StreamCard({
@@ -32,33 +32,32 @@ export function StreamCard({
   hidden?: boolean;
 }) {
   const { address, signer } = useWallet();
-  const [available, setAvailable] = useState<bigint | null>(null);
-  const [pending, setPending] = useState<"withdraw" | "cancel" | "topUp" | "extend" | null>(null);
-  const [topUpAmount, setTopUpAmount] = useState("");
+  const [pending, setPending] = useState<'withdraw' | 'cancel' | 'topUp' | 'extend' | null>(null);
+  const [topUpAmount, setTopUpAmount] = useState('');
   const [topUpError, setTopUpError] = useState<string | null>(null);
-  const [extendDate, setExtendDate] = useState("");
+  const [extendDate, setExtendDate] = useState('');
   const [extendError, setExtendError] = useState<string | null>(null);
   const [done, setDone] = useState<{ text: string; hash: string } | null>(null);
   const [now, setNow] = useState<bigint>(() => BigInt(Math.floor(Date.now() / 1000)));
 
-  const { data: stream, loadError, client, refresh, isLoading, isRefreshing, lastUpdatedAt } = usePositionCard(
-    StreamClient,
-    position,
-    address,
-  );
+  const {
+    data: stream,
+    loadError,
+    client,
+    refresh,
+    isLoading,
+    isRefreshing,
+    lastUpdatedAt,
+  } = usePositionCard(StreamClient, position, address);
   const tokenMetadata = useTokenMetadata(
-    stream && stream.token !== NATIVE_TOKEN ? stream.token : undefined,
+    stream && stream.token !== NATIVE_TOKEN ? stream.token : undefined
   );
 
-  // Read balance separately after stream data loads
-  useEffect(() => {
-    if (!address || !stream) {
-      setAvailable(null);
-      return;
-    }
-  }, [client, address]);
+  const available = stream ? accruedAt(stream, now) : null;
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
   usePositionPolling(refresh);
 
   const status = stream ? streamStatus(stream, now) : undefined;
@@ -68,10 +67,7 @@ export function StreamCard({
 
   // Keep the clock moving so the schedule and accrual stay honest on screen.
   useEffect(() => {
-    const id = setInterval(
-      () => setNow(BigInt(Math.floor(Date.now() / 1000))),
-      1_000,
-    );
+    const id = setInterval(() => setNow(BigInt(Math.floor(Date.now() / 1000))), 1_000);
     return () => clearInterval(id);
   }, []);
 
@@ -80,65 +76,45 @@ export function StreamCard({
     busy,
     error: actionError,
     reset: clearActionError,
-  } = useAsyncAction(async (action: "withdraw" | "cancel" | "topUp" | "extend") => {
+  } = useAsyncAction(async (action: 'withdraw' | 'cancel' | 'topUp' | 'extend') => {
     if (!signer) {
-      throw new SigningError("Wallet disconnected. Reconnect to continue.");
+      throw new SigningError('Wallet disconnected. Reconnect to continue.');
     }
     let call;
     let successText: string;
-    if (action === "withdraw") {
+    if (action === 'withdraw') {
       call = await client.withdraw();
-      successText = "Withdrew accrued funds.";
-    } else if (action === "cancel") {
+      successText = 'Withdrew accrued funds.';
+    } else if (action === 'cancel') {
       call = await client.cancel();
-      successText = "Stream cancelled.";
-    } else if (action === "topUp") {
+      successText = 'Stream cancelled.';
+    } else if (action === 'topUp') {
       try {
-        const decimals =
-          tokenMetadata.status === "ready" ? tokenMetadata.metadata.decimals : 7;
+        const decimals = tokenMetadata.status === 'ready' ? tokenMetadata.metadata.decimals : 7;
         const stroops = toStroops(topUpAmount, decimals);
         call = await client.topUp(stroops);
-        successText = "Stream topped up.";
+        successText = 'Stream topped up.';
       } catch (err) {
-        throw new Error(
-          err instanceof Error ? err.message : "Invalid amount for top-up"
-        );
+        throw new Error(err instanceof Error ? err.message : 'Invalid amount for top-up');
       }
-
-      function toDatetimeLocal(seconds: bigint): string {
-        const date = new Date(Number(seconds) * 1000);
-        const offset = date.getTimezoneOffset() * 60_000;
-        return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-      }
-
-      function validateExtendDate(value: string, stop: bigint): string | null {
-        if (!value) return "Choose a new end date.";
-        const timestamp = new Date(value).getTime();
-        if (!Number.isFinite(timestamp)) return "Choose a valid end date.";
-        if (BigInt(Math.floor(timestamp / 1000)) <= stop) {
-          return "The new end date must be later than the current stop time.";
-        }
-        return null;
-      }
-
     } else {
       const timestamp = new Date(extendDate).getTime();
       if (!extendDate || !Number.isFinite(timestamp)) {
-        throw new Error("Choose a new end date.");
+        throw new Error('Choose a new end date.');
       }
       const ts = BigInt(Math.floor(timestamp / 1000));
       if (ts <= stream!.stop) {
-        throw new Error("The new end date must be later than the current stop time.");
+        throw new Error('The new end date must be later than the current stop time.');
       }
       call = await client.extend(ts);
-      successText = "Stream end date extended.";
+      successText = 'Stream end date extended.';
     }
     const sent = await trackSubmit(successText, () => call.signAndSend(signer));
     setDone({ text: successText, hash: sent.hash });
     setPending(null);
-    setTopUpAmount("");
+    setTopUpAmount('');
     setTopUpError(null);
-    setExtendDate("");
+    setExtendDate('');
     await refresh();
   });
 
@@ -158,20 +134,20 @@ export function StreamCard({
         const ended = now >= s.stop;
         const isCustomToken = s.token !== NATIVE_TOKEN;
         const decimals =
-          isCustomToken && tokenMetadata.status === "ready"
-            ? tokenMetadata.metadata.decimals
-            : 7;
+          isCustomToken && tokenMetadata.status === 'ready' ? tokenMetadata.metadata.decimals : 7;
         const symbol =
-          isCustomToken && tokenMetadata.status === "ready"
-            ? tokenMetadata.metadata.symbol
-            : "XLM";
+          isCustomToken && tokenMetadata.status === 'ready' ? tokenMetadata.metadata.symbol : 'XLM';
         const withdrawHintId = `stream-withdraw-hint-${position.contractId}`;
         const endedHintId = `stream-ended-hint-${position.contractId}`;
         const cancelHintId = `stream-cancel-hint-${position.contractId}`;
         const senderHintId = `stream-sender-hint-${position.contractId}`;
         return (
           <>
-            <PositionRefresh onRefresh={refresh} isRefreshing={isRefreshing} lastUpdatedAt={lastUpdatedAt} />
+            <PositionRefresh
+              onRefresh={refresh}
+              isRefreshing={isRefreshing}
+              lastUpdatedAt={lastUpdatedAt}
+            />
             <PositionDetails kind="stream" data={s} />
 
             <div className="row">
@@ -182,9 +158,7 @@ export function StreamCard({
               ) : (
                 <span className="pill pill--active">Streaming</span>
               )}
-              {s.cancellable && !s.cancelledAt ? (
-                <span className="pill">Cancellable</span>
-              ) : null}
+              {s.cancellable && !s.cancelledAt ? <span className="pill">Cancellable</span> : null}
               {isRecipient ? <span className="pill">You receive</span> : null}
               {isSender ? <span className="pill">You send</span> : null}
             </div>
@@ -193,9 +167,7 @@ export function StreamCard({
               start={s.start}
               end={s.stop}
               now={now}
-              {...(s.cancelledAt
-                ? { marks: [{ at: s.cancelledAt, label: "cancelled" }] }
-                : {})}
+              {...(s.cancelledAt ? { marks: [{ at: s.cancelledAt, label: 'cancelled' }] } : {})}
             />
 
             <AccrualChart
@@ -211,16 +183,25 @@ export function StreamCard({
               <Figure label="Rate">
                 <Money
                   value={s.ratePerSecond}
-                  unit={isCustomToken ? `${symbol}/s` : "XLM/s"}
+                  unit={isCustomToken ? `${symbol}/s` : 'XLM/s'}
                   decimals={decimals}
                   token={isCustomToken ? s.token : undefined}
                 />
               </Figure>
               <Figure label="Deposited">
-                <Money value={s.deposited} decimals={decimals} token={isCustomToken ? s.token : undefined} />
+                <Money
+                  value={s.deposited}
+                  decimals={decimals}
+                  token={isCustomToken ? s.token : undefined}
+                />
               </Figure>
               <Figure label="Withdrawn">
-                <Money value={s.withdrawn} direction="outgoing" decimals={decimals} token={isCustomToken ? s.token : undefined} />
+                <Money
+                  value={s.withdrawn}
+                  direction="outgoing"
+                  decimals={decimals}
+                  token={isCustomToken ? s.token : undefined}
+                />
               </Figure>
               <Figure label="Available to recipient">
                 {available === null ? (
@@ -253,7 +234,7 @@ export function StreamCard({
                   disabled={!isRecipient || available === null || available <= 0n}
                   aria-disabled={!isRecipient || available === null || available <= 0n}
                   aria-describedby={!isRecipient || available === null ? withdrawHintId : undefined}
-                  onClick={() => setPending("withdraw")}
+                  onClick={() => setPending('withdraw')}
                 >
                   Withdraw
                 </button>
@@ -261,8 +242,10 @@ export function StreamCard({
                   type="button"
                   disabled={!isSender || Boolean(s.cancelledAt) || ended}
                   aria-disabled={!isSender || Boolean(s.cancelledAt) || ended}
-                  aria-describedby={!isSender ? senderHintId : s.cancelledAt || ended ? endedHintId : undefined}
-                  onClick={() => setPending("topUp")}
+                  aria-describedby={
+                    !isSender ? senderHintId : s.cancelledAt || ended ? endedHintId : undefined
+                  }
+                  onClick={() => setPending('topUp')}
                 >
                   Top up
                 </button>
@@ -270,10 +253,12 @@ export function StreamCard({
                   type="button"
                   disabled={!isSender || Boolean(s.cancelledAt) || ended}
                   aria-disabled={!isSender || Boolean(s.cancelledAt) || ended}
-                  aria-describedby={!isSender ? senderHintId : s.cancelledAt || ended ? endedHintId : undefined}
+                  aria-describedby={
+                    !isSender ? senderHintId : s.cancelledAt || ended ? endedHintId : undefined
+                  }
                   onClick={() => {
                     setExtendError(null);
-                    setPending("extend");
+                    setPending('extend');
                   }}
                 >
                   Extend
@@ -283,22 +268,24 @@ export function StreamCard({
                   className="button--danger"
                   disabled={!isSender || !s.cancellable || Boolean(s.cancelledAt)}
                   aria-disabled={!isSender || !s.cancellable || Boolean(s.cancelledAt)}
-                  aria-describedby={!isSender || !s.cancellable || s.cancelledAt ? cancelHintId : undefined}
-                  onClick={() => setPending("cancel")}
+                  aria-describedby={
+                    !isSender || !s.cancellable || s.cancelledAt ? cancelHintId : undefined
+                  }
+                  onClick={() => setPending('cancel')}
                 >
                   Cancel stream
                 </button>
               </ActionRow>
               {(!isRecipient || available === null) && (
                 <div id={withdrawHintId} className="small muted">
-                  {!isRecipient && "Only the recipient can withdraw from a stream."}
-                  {isRecipient && available === null && "Unable to read balance from chain."}
+                  {!isRecipient && 'Only the recipient can withdraw from a stream.'}
+                  {isRecipient && available === null && 'Unable to read balance from chain.'}
                 </div>
               )}
               {(s.cancelledAt || ended) && (
                 <div id={endedHintId} className="small muted">
-                  {s.cancelledAt && "This stream has been cancelled."}
-                  {!s.cancelledAt && ended && "This stream has already ended."}
+                  {s.cancelledAt && 'This stream has been cancelled.'}
+                  {!s.cancelledAt && ended && 'This stream has already ended.'}
                 </div>
               )}
               {!isSender && (
@@ -308,32 +295,41 @@ export function StreamCard({
               )}
               {(!isSender || !s.cancellable || s.cancelledAt) && (
                 <div id={cancelHintId} className="small muted">
-                  {!isSender && !s.cancellable && !s.cancelledAt && "Only the sender can cancel this stream, and it was created as non-cancellable."}
-                  {!isSender && s.cancellable && !s.cancelledAt && "Only the sender can cancel this stream."}
-                  {!s.cancellable && isSender && !s.cancelledAt && "This stream was created as non-cancellable."}
-                  {s.cancelledAt && "This stream has been cancelled."}
+                  {!isSender &&
+                    !s.cancellable &&
+                    !s.cancelledAt &&
+                    'Only the sender can cancel this stream, and it was created as non-cancellable.'}
+                  {!isSender &&
+                    s.cancellable &&
+                    !s.cancelledAt &&
+                    'Only the sender can cancel this stream.'}
+                  {!s.cancellable &&
+                    isSender &&
+                    !s.cancelledAt &&
+                    'This stream was created as non-cancellable.'}
+                  {s.cancelledAt && 'This stream has been cancelled.'}
                 </div>
               )}
             </div>
 
-            {pending === "withdraw" && available !== null ? (
+            {pending === 'withdraw' && available !== null ? (
               <Confirm
                 title="Withdraw accrued funds"
                 lines={[
-                  { label: "To", value: <Address value={s.recipient} /> },
+                  { label: 'To', value: <Address value={s.recipient} /> },
                   {
-                    label: "Amount",
+                    label: 'Amount',
                     value: <Money value={available} approximate direction="incoming" />,
                   },
-                  { label: "Contract", value: <Address value={position.contractId} /> },
+                  { label: 'Contract', value: <Address value={position.contractId} /> },
                 ]}
                 irreversible={
-                  "The transfer settles on chain and cannot be reversed. The exact amount may be slightly higher than shown, because the stream keeps accruing until the transaction lands."
+                  'The transfer settles on chain and cannot be reversed. The exact amount may be slightly higher than shown, because the stream keeps accruing until the transaction lands.'
                 }
                 confirmLabel="Withdraw"
                 busy={busy}
                 error={actionError ? <ErrorNotice error={actionError} /> : null}
-                onConfirm={() => void run("withdraw")}
+                onConfirm={() => void run('withdraw')}
                 onCancel={() => {
                   setPending(null);
                   clearActionError();
@@ -341,7 +337,7 @@ export function StreamCard({
               />
             ) : null}
 
-            {pending === "topUp" ? (
+            {pending === 'topUp' ? (
               <Confirm
                 title="Top up this stream"
                 lines={[
@@ -359,9 +355,9 @@ export function StreamCard({
                             const value = e.target.value;
                             setTopUpAmount(value);
                             if (value && isNaN(parseFloat(value))) {
-                              setTopUpError("Please enter a valid number");
+                              setTopUpError('Please enter a valid number');
                             } else if (parseFloat(value) < 0) {
-                              setTopUpError("Amount must be positive");
+                              setTopUpError('Amount must be positive');
                             } else {
                               setTopUpError(null);
                             }
@@ -369,36 +365,36 @@ export function StreamCard({
                           className="input"
                         />
                         {topUpError && (
-                          <div className="small" style={{ color: "var(--color-error)" }}>
+                          <div className="small" style={{ color: 'var(--color-error)' }}>
                             {topUpError}
                           </div>
                         )}
                       </div>
                     ),
                   },
-                  { label: "Contract", value: <Address value={position.contractId} /> },
+                  { label: 'Contract', value: <Address value={position.contractId} /> },
                 ]}
                 irreversible="Funds are transferred immediately from your account to the stream contract. The stop time advances by the span they buy at the current rate. The amount must be an exact multiple of the rate per second."
                 confirmLabel="Top up"
                 busy={busy}
                 disabled={!topUpAmount || topUpError !== null}
                 error={actionError ? <ErrorNotice error={actionError} /> : null}
-                onConfirm={() => void run("topUp")}
+                onConfirm={() => void run('topUp')}
                 onCancel={() => {
                   setPending(null);
-                  setTopUpAmount("");
+                  setTopUpAmount('');
                   setTopUpError(null);
                   clearActionError();
                 }}
               />
             ) : null}
 
-            {pending === "extend" ? (
+            {pending === 'extend' ? (
               <Confirm
                 title="Extend this stream"
                 lines={[
                   {
-                    label: "New end date",
+                    label: 'New end date',
                     value: (
                       <div>
                         <input
@@ -421,52 +417,54 @@ export function StreamCard({
                       </div>
                     ),
                   },
-                  { label: "Contract", value: <Address value={position.contractId} /> },
+                  { label: 'Contract', value: <Address value={position.contractId} /> },
                 ]}
                 irreversible="Funds covering the extra span are pulled from your account immediately. The new stop time must be later than the current one."
                 confirmLabel="Extend"
                 busy={busy}
                 disabled={!extendDate || Boolean(extendError)}
                 error={actionError ? <ErrorNotice error={actionError} /> : null}
-                onConfirm={() => void run("extend")}
+                onConfirm={() => void run('extend')}
                 onCancel={() => {
                   setPending(null);
-                  setExtendDate("");
+                  setExtendDate('');
                   setExtendError(null);
                   clearActionError();
                 }}
               />
             ) : null}
 
-            {pending === "cancel" ? (
+            {pending === 'cancel' ? (
               <Confirm
                 title="Cancel this stream"
                 danger
                 lines={[
                   {
-                    label: "Settles to recipient",
-                    value: available ? <Money value={available} approximate /> : "—",
+                    label: 'Settles to recipient',
+                    value: available ? <Money value={available} approximate /> : '—',
                   },
                   {
-                    label: "Returns to you",
+                    label: 'Returns to you',
                     value: (
                       <Money
-                        value={s.deposited - s.withdrawn - (available ?? 0n) > 0n
-                          ? s.deposited - s.withdrawn - (available ?? 0n)
-                          : 0n}
+                        value={
+                          s.deposited - s.withdrawn - (available ?? 0n) > 0n
+                            ? s.deposited - s.withdrawn - (available ?? 0n)
+                            : 0n
+                        }
                         approximate
                       />
                     ),
                   },
-                  { label: "Recipient", value: <Address value={s.recipient} /> },
+                  { label: 'Recipient', value: <Address value={s.recipient} /> },
                 ]}
                 irreversible={
-                  "The stream stops permanently and cannot be restarted. Whatever has accrued is paid to the recipient immediately; the rest returns to you."
+                  'The stream stops permanently and cannot be restarted. Whatever has accrued is paid to the recipient immediately; the rest returns to you.'
                 }
                 confirmLabel="Cancel stream"
                 busy={busy}
                 error={actionError ? <ErrorNotice error={actionError} /> : null}
-                onConfirm={() => void run("cancel")}
+                onConfirm={() => void run('cancel')}
                 onCancel={() => {
                   setPending(null);
                   clearActionError();

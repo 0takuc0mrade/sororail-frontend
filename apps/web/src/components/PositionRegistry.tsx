@@ -1,10 +1,9 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-import { ContractLink } from "@/components/ContractLink";
-import { Address } from "@/components/Money";
-import { useToast } from "@/hooks/useToast";
+import { Address } from '@/components/Money';
+import { useToast } from '@/hooks/useToast';
 import {
   addPosition,
   exportPositions,
@@ -20,7 +19,7 @@ import {
   subscribePositions,
   type Position,
   type PositionKind,
-} from "@/lib/positions";
+} from '@/lib/positions';
 
 const UNDO_WINDOW_MS = 6000;
 
@@ -44,7 +43,7 @@ export function usePositions(kind: PositionKind): Position[] {
   return useSyncExternalStore(
     subscribePositions,
     () => getPositionsSnapshot(kind),
-    () => SERVER_POSITIONS,
+    () => SERVER_POSITIONS
   );
 }
 
@@ -52,16 +51,12 @@ export function usePositionCount(kind: PositionKind): number {
   return useSyncExternalStore(
     subscribePositions,
     () => getPositionCountSnapshot(kind),
-    () => 0,
+    () => 0
   );
 }
 
 export function usePositionCounts(): Record<PositionKind, number> {
-  return useSyncExternalStore(
-    subscribePositions,
-    getPositionCountsSnapshot,
-    () => SERVER_COUNTS,
-  );
+  return useSyncExternalStore(subscribePositions, getPositionCountsSnapshot, () => SERVER_COUNTS);
 }
 
 /** Refresh chain-backed position state periodically and when a tab returns. */
@@ -70,7 +65,7 @@ export function usePositionPolling(refresh: () => void | Promise<void>) {
     let active = false;
     let interval: number | null = null;
     const poll = () => {
-      if (document.visibilityState !== "visible" || active) return;
+      if (document.visibilityState !== 'visible' || active) return;
       active = true;
       void Promise.resolve(refresh()).finally(() => {
         active = false;
@@ -86,18 +81,18 @@ export function usePositionPolling(refresh: () => void | Promise<void>) {
       interval = null;
     };
     const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") {
+      if (document.visibilityState === 'hidden') {
         stopPolling();
         return;
       }
       startPolling();
       poll();
     };
-    if (document.visibilityState === "visible") startPolling();
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    if (document.visibilityState === 'visible') startPolling();
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       stopPolling();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [refresh]);
 }
@@ -120,8 +115,8 @@ export function AddPositionForm({
   /** Pre-fills the contract address field, e.g. from a deep-link `?add=` param. */
   initialContractId?: string;
 }) {
-  const [contractId, setContractId] = useState(initialContractId ?? "");
-  const [label, setLabel] = useState("");
+  const [contractId, setContractId] = useState(initialContractId ?? '');
+  const [label, setLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -132,16 +127,16 @@ export function AddPositionForm({
     event.preventDefault();
     if (!looksLikeContractId(contractId)) {
       setError(
-        "That does not look like a contract address. It should start with C and be 56 characters with a valid checksum.",
+        'That does not look like a contract address. It should start with C and be 56 characters with a valid checksum.'
       );
       return;
     }
     if (!addPosition(kind, contractId, label)) {
-      setError("Could not save in this browser, or this contract is already tracked.");
+      setError('Could not save in this browser, or this contract is already tracked.');
       return;
     }
-    setContractId("");
-    setLabel("");
+    setContractId('');
+    setLabel('');
     setError(null);
   }
 
@@ -149,10 +144,9 @@ export function AddPositionForm({
     <form className="card stack stack--tight" onSubmit={submit}>
       <h3>Track an existing {noun}</h3>
       <p className="small muted m-0">
-        Each {noun} is its own deployed contract, so there is no way to look up
-        yours from your account. Paste the address and this browser will
-        remember it. The list is local only — every figure shown is read from
-        the chain, and forgetting an address changes nothing on chain.
+        Each {noun} is its own deployed contract, so there is no way to look up yours from your
+        account. Paste the address and this browser will remember it. The list is local only — every
+        figure shown is read from the chain, and forgetting an address changes nothing on chain.
       </p>
       <div className="field">
         <label className="label" htmlFor={`${kind}-id`}>
@@ -259,7 +253,7 @@ export function PositionHeader({ position }: { position: Position }) {
           </form>
         ) : (
           <h3>
-            {displayLabel}{" "}
+            {displayLabel}{' '}
             <button
               type="button"
               className="button--quiet"
@@ -295,11 +289,11 @@ export function PositionBackup() {
 
   function handleExport() {
     const json = exportPositions();
-    const blob = new Blob([json], { type: "application/json" });
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+    const link = document.createElement('a');
     link.href = url;
-    link.download = "sororail-positions.json";
+    link.download = 'sororail-positions.json';
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -309,24 +303,24 @@ export function PositionBackup() {
     // Refuse before reading: loading a huge file into memory is what freezes the tab (#443).
     if (file.size > MAX_IMPORT_SIZE) {
       setError(
-        `That file is too large to be a positions backup (limit ${MAX_IMPORT_SIZE / 1024} KB).`,
+        `That file is too large to be a positions backup (limit ${MAX_IMPORT_SIZE / 1024} KB).`
       );
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const result = importPositions(String(reader.result ?? ""));
+        const result = importPositions(String(reader.result ?? ''));
         toast.success(
-          `Imported ${result.added} position${result.added === 1 ? "" : "s"}` +
-            (result.skipped ? ` (${result.skipped} already tracked)` : "") +
-            ".",
+          `Imported ${result.added} position${result.added === 1 ? '' : 's'}` +
+            (result.skipped ? ` (${result.skipped} already tracked)` : '') +
+            '.'
         );
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not import that file.");
+        setError(err instanceof Error ? err.message : 'Could not import that file.');
       }
     };
-    reader.onerror = () => setError("Could not read that file.");
+    reader.onerror = () => setError('Could not read that file.');
     reader.readAsText(file);
   }
 
@@ -334,8 +328,8 @@ export function PositionBackup() {
     <div className="card stack stack--tight">
       <h3>Back up tracked positions</h3>
       <p className="small muted m-0">
-        The list of tracked addresses lives only in this browser. Export it to
-        move it to another browser, or import a backup made earlier.
+        The list of tracked addresses lives only in this browser. Export it to move it to another
+        browser, or import a backup made earlier.
       </p>
       <div className="row">
         <button type="button" className="button--quiet" onClick={handleExport}>
@@ -357,7 +351,7 @@ export function PositionBackup() {
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) handleImportFile(file);
-            event.target.value = "";
+            event.target.value = '';
           }}
         />
       </div>

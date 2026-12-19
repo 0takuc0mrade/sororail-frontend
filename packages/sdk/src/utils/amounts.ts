@@ -1,4 +1,4 @@
-import { ValidationError } from "../errors/index.js";
+import { ValidationError } from '../errors/index.js';
 
 /**
  * Decimal places for a classic Stellar asset and for the native XLM balance.
@@ -21,10 +21,7 @@ export const STROOPS_DECIMALS = 7;
  *
  * @example toStroops("1.5") === 15000000n
  */
-export function toStroops(
-  amount: string,
-  decimals: number = STROOPS_DECIMALS,
-): bigint {
+export function toStroops(amount: string, decimals: number = STROOPS_DECIMALS): bigint {
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 38) {
     throw new ValidationError(`Invalid decimals: ${decimals}`);
   }
@@ -34,26 +31,26 @@ export function toStroops(
   const grouped = amount.trim();
   if (!/^-?(\d{1,3}(,\d{3})+|\d*)(\.\d*)?$/.test(grouped) || !/\d/.test(grouped)) {
     throw new ValidationError(
-      `"${amount}" is not a valid decimal amount. Use a plain string such as "12.50".`,
+      `"${amount}" is not a valid decimal amount. Use a plain string such as "12.50".`
     );
   }
 
-  const trimmed = grouped.replace(/,/g, "");
-  const negative = trimmed.startsWith("-");
+  const trimmed = grouped.replace(/,/g, '');
+  const negative = trimmed.startsWith('-');
   const unsigned = negative ? trimmed.slice(1) : trimmed;
-  const [whole = "", fraction = ""] = unsigned.split(".");
+  const [whole = '', fraction = ''] = unsigned.split('.');
 
   if (fraction.length > decimals) {
-    const significant = fraction.slice(decimals).replace(/0+$/, "");
+    const significant = fraction.slice(decimals).replace(/0+$/, '');
     if (significant.length > 0) {
       throw new ValidationError(
-        `"${amount}" has more than ${decimals} decimal places, which this token cannot represent. Round it before converting rather than losing the remainder silently.`,
+        `"${amount}" has more than ${decimals} decimal places, which this token cannot represent. Round it before converting rather than losing the remainder silently.`
       );
     }
   }
 
-  const padded = (fraction + "0".repeat(decimals)).slice(0, decimals);
-  const digits = `${whole || "0"}${padded}`;
+  const padded = (fraction + '0'.repeat(decimals)).slice(0, decimals);
+  const digits = `${whole || '0'}${padded}`;
   const value = BigInt(digits);
   return negative ? -value : value;
 }
@@ -68,19 +65,16 @@ export function toStroops(
  *
  * @example fromStroops(15000000n) === "1.5"
  */
-export function fromStroops(
-  amount: bigint,
-  decimals: number = STROOPS_DECIMALS,
-): string {
+export function fromStroops(amount: bigint, decimals: number = STROOPS_DECIMALS): string {
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 38) {
     throw new ValidationError(`Invalid decimals: ${decimals}`);
   }
   if (decimals === 0) return amount.toString();
 
   const negative = amount < 0n;
-  const digits = (negative ? -amount : amount).toString().padStart(decimals + 1, "0");
+  const digits = (negative ? -amount : amount).toString().padStart(decimals + 1, '0');
   const whole = digits.slice(0, -decimals);
-  const fraction = digits.slice(-decimals).replace(/0+$/, "");
+  const fraction = digits.slice(-decimals).replace(/0+$/, '');
   const body = fraction.length > 0 ? `${whole}.${fraction}` : whole;
   return negative ? `-${body}` : body;
 }
@@ -96,19 +90,18 @@ export function fromStroops(
  */
 export function formatAmount(
   amount: bigint,
-  options: { decimals?: number; locale?: string } = {},
+  options: { decimals?: number; locale?: string } = {}
 ): string {
-  const { decimals = STROOPS_DECIMALS, locale = "en-US" } = options;
+  const { decimals = STROOPS_DECIMALS, locale = 'en-US' } = options;
   const plain = fromStroops(amount, decimals);
-  const negative = plain.startsWith("-");
+  const negative = plain.startsWith('-');
   const unsigned = negative ? plain.slice(1) : plain;
-  const [whole = "0", fraction] = unsigned.split(".");
+  const [whole = '0', fraction] = unsigned.split('.');
   const grouped = BigInt(whole).toLocaleString(locale);
   // #593 — join with the locale's decimal separator (`,` in de-DE), not always ".".
   const decimalSep =
-    new Intl.NumberFormat(locale)
-      .formatToParts(1.5)
-      .find((p) => p.type === "decimal")?.value ?? ".";
+    new Intl.NumberFormat(locale).formatToParts(1.5).find((p) => p.type === 'decimal')?.value ??
+    '.';
   const body = fraction ? `${grouped}${decimalSep}${fraction}` : grouped;
   return negative ? `-${body}` : body;
 }
@@ -127,9 +120,9 @@ export function formatAmount(
  * the comma is a grouping separator so `"1,234"` → `"1234"`; in `de-DE` the
  * comma is the decimal separator so `"1,234"` → `"1.234"`.
  *
- * Space-like separators (regular space, non-breaking space ` `, narrow
- * no-break space ` `) are all accepted when the locale uses any of them
- * as the grouping character — so `"1 234,5"` and `"1 234,5"` are
+ * Space-like separators (regular space, non-breaking space `\u00A0`, narrow
+ * no-break space `\u202F`) are all accepted when the locale uses any of them
+ * as the grouping character — so `"1 234,5"` and `"1\u202F234,5"` are
  * equivalent for `fr-FR`.
  *
  * @param input  - User-typed string, e.g. `"1.234,5"` for de-DE
@@ -142,13 +135,13 @@ export function formatAmount(
  * parseAmountInput("1.234,5",  "de-DE") // → "1234.5"
  * parseAmountInput("1 234,5",  "fr-FR") // → "1234.5"
  */
-export function parseAmountInput(input: string, locale = "en-US"): string {
+export function parseAmountInput(input: string, locale = 'en-US'): string {
   let groupSep: string;
   let decimalSep: string;
   try {
     const parts = new Intl.NumberFormat(locale).formatToParts(1_234_567.89);
-    groupSep = parts.find((p) => p.type === "group")?.value ?? "";
-    decimalSep = parts.find((p) => p.type === "decimal")?.value ?? ".";
+    groupSep = parts.find((p) => p.type === 'group')?.value ?? '';
+    decimalSep = parts.find((p) => p.type === 'decimal')?.value ?? '.';
   } catch {
     throw new ValidationError(`"${locale}" is not a recognised locale tag.`);
   }
@@ -160,35 +153,35 @@ export function parseAmountInput(input: string, locale = "en-US"): string {
 
   // Strip grouping separators.  Space-like separators in the locale
   // (narrow no-break space, non-breaking space, regular space) are treated
-  // interchangeably so hand-typed spaces work even when Intl emits  .
+  // interchangeably so hand-typed spaces work even when Intl emits \u202F.
   let normalised = trimmed;
   if (groupSep) {
-    if (/[\s  ]/.test(groupSep)) {
-      normalised = normalised.replace(/[\s  ]/g, "");
+    if (/[\s\u00A0\u202F]/.test(groupSep)) {
+      normalised = normalised.replace(/[\s\u00A0\u202F]/g, '');
     } else {
-      const escaped = groupSep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      normalised = normalised.replace(new RegExp(escaped, "g"), "");
+      const escaped = groupSep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      normalised = normalised.replace(new RegExp(escaped, 'g'), '');
     }
   }
 
   // Normalise the decimal separator to ".".
-  if (decimalSep !== ".") {
-    const escapedDec = decimalSep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const decCount = (normalised.match(new RegExp(escapedDec, "g")) ?? []).length;
+  if (decimalSep !== '.') {
+    const escapedDec = decimalSep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const decCount = (normalised.match(new RegExp(escapedDec, 'g')) ?? []).length;
     if (decCount > 1) {
       throw new ValidationError(
         `"${input}" contains more than one "${decimalSep}" separator. ` +
-          `Use a plain decimal string such as "12.50".`,
+          `Use a plain decimal string such as "12.50".`
       );
     }
-    normalised = normalised.replace(new RegExp(escapedDec), ".");
+    normalised = normalised.replace(new RegExp(escapedDec), '.');
   }
 
   // Validate that the result is a well-formed decimal string.
   if (!/^-?\d*(\.\d*)?$/.test(normalised) || !/\d/.test(normalised)) {
     throw new ValidationError(
       `"${input}" could not be parsed as a ${locale} amount. ` +
-        `Use a plain decimal string such as "12.50".`,
+        `Use a plain decimal string such as "12.50".`
     );
   }
 
@@ -204,7 +197,7 @@ export function parseAmountInput(input: string, locale = "en-US"): string {
  * @example requirePositive(100n, "deposit") // passes
  * @example requirePositive(0n, "deposit") // throws ValidationError("The deposit must be greater than zero.")
  */
-export function requirePositive(amount: bigint, label = "amount"): void {
+export function requirePositive(amount: bigint, label = 'amount'): void {
   if (amount <= 0n) {
     throw new ValidationError(`The ${label} must be greater than zero.`);
   }

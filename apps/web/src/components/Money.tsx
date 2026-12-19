@@ -1,17 +1,17 @@
-"use client";
+'use client';
 
-import { memo, useState } from "react";
+import { memo } from 'react';
 
-import { CopyButton } from "@/components/CopyButton";
-import { useTokenMetadata } from "@/hooks/useTokenMetadata";
-import { formatTokenAmount } from "@/lib/format";
-import { explorerContract, shortAddress } from "@/lib/network";
+import { CopyButton } from '@/components/CopyButton';
+import { useTokenMetadata } from '@/hooks/useTokenMetadata';
+import { formatTokenAmount } from '@/lib/format';
+import { explorerContract, shortAddress } from '@/lib/network';
 
 export interface MoneyProps {
   value: bigint;
   unit?: string;
-  size?: "lg";
-  direction?: "incoming" | "outgoing";
+  size?: 'lg';
+  direction?: 'incoming' | 'outgoing';
   /**
    * Marks a figure that is already stale when rendered.
    *
@@ -36,7 +36,7 @@ export interface MoneyProps {
 /** The unit label for a token contract: its symbol once read, `fallback` while loading, its id on failure. */
 function TokenUnit({ token, fallback }: { token: string; fallback?: string }) {
   const state = useTokenMetadata(token);
-  if (state.status === "ready") {
+  if (state.status === 'ready') {
     return (
       <span className="amount__unit" title={state.metadata.name}>
         {state.metadata.symbol}
@@ -44,7 +44,7 @@ function TokenUnit({ token, fallback }: { token: string; fallback?: string }) {
     );
   }
   const id = shortAddress(token, 4);
-  if (state.status === "error") {
+  if (state.status === 'error') {
     return (
       <span className="amount__unit" title={token}>
         {id}
@@ -71,17 +71,17 @@ export const Money = memo(function Money({
   token,
 }: MoneyProps) {
   const classes = [
-    "amount",
-    size === "lg" ? "amount--lg" : "",
-    direction ? `amount--${direction}` : "",
+    'amount',
+    size === 'lg' ? 'amount--lg' : '',
+    direction ? `amount--${direction}` : '',
   ]
     .filter(Boolean)
-    .join(" ");
+    .join(' ');
 
   return (
     <span
       className={classes}
-      title={approximate ? "At least this much — accrual continues" : undefined}
+      title={approximate ? 'At least this much — accrual continues' : undefined}
     >
       {approximate ? (
         <>
@@ -95,7 +95,7 @@ export const Money = memo(function Money({
       {token ? (
         <TokenUnit token={token} {...(unit === undefined ? {} : { fallback: unit })} />
       ) : (
-        <span className="amount__unit">{unit ?? "XLM"}</span>
+        <span className="amount__unit">{unit ?? 'XLM'}</span>
       )}
     </span>
   );
@@ -126,7 +126,13 @@ export function Address({
   return (
     <span className="addr-wrap">
       {resolvedHref ? (
-        <a className="addr" href={resolvedHref} target="_blank" rel="noopener noreferrer" title={value}>
+        <a
+          className="addr"
+          href={resolvedHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={value}
+        >
           {label}
         </a>
       ) : (
