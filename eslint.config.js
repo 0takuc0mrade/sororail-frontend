@@ -9,12 +9,17 @@ export default [
   {
     files: ['**/*.{ts,tsx}'],
     plugins: {
-      'react': react,
+      react: react,
       'react-hooks': reactHooks,
     },
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
+      // `_`-prefixed parameters are intentionally unused (e.g. test doubles).
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
     },
   },
   {

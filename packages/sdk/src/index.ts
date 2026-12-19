@@ -60,15 +60,15 @@
  * them with real value.
  */
 
-export { BaseClient, PreparedCall } from "./clients/base.js";
-export type { ClientOptions, SentCall } from "./clients/base.js";
-export { TESTNET_DEFAULTS } from "./config.js";
+export { BaseClient, PreparedCall } from './clients/base.js';
+export type { ClientOptions, SentCall } from './clients/base.js';
+export { TESTNET_DEFAULTS } from './config.js';
 
-export { EscrowClient } from "./clients/escrow.js";
-export { StreamClient } from "./clients/stream.js";
-export { VestingClient } from "./clients/vesting.js";
-export { RecurringClient } from "./clients/recurring.js";
-export { BatchPayoutClient } from "./clients/batchPayout.js";
+export { EscrowClient } from './clients/escrow.js';
+export { StreamClient } from './clients/stream.js';
+export { VestingClient } from './clients/vesting.js';
+export { RecurringClient } from './clients/recurring.js';
+export { BatchPayoutClient } from './clients/batchPayout.js';
 
 export {
   ContractError,
@@ -82,22 +82,18 @@ export {
   errorMessages,
   extractErrorCode,
   throwDecoded,
-} from "./errors/index.js";
-export type { ContractName, ErrorCodeName, ErrorCodeValue } from "./errors/index.js";
+} from './errors/index.js';
+export type { ContractName, ErrorCodeName, ErrorCodeValue } from './errors/index.js';
 
 export {
   FreighterSigner,
   KeypairSigner,
   NetworkMismatchError,
   SigningError,
-} from "./signers/index.js";
-export type { FreighterApi, Signer } from "./signers/index.js";
+} from './signers/index.js';
+export type { FreighterApi, Signer } from './signers/index.js';
 
-export {
-  EscrowState,
-  isTerminalEscrowState,
-  terminalEscrowStates,
-} from "./types/index.js";
+export { EscrowState, isTerminalEscrowState, terminalEscrowStates } from './types/index.js';
 export type {
   Authorization,
   EqualSplitReceipt,
@@ -109,7 +105,7 @@ export type {
   Receipt,
   Stream,
   WeightedShare,
-} from "./types/index.js";
+} from './types/index.js';
 
 export {
   STROOPS_DECIMALS,
@@ -118,6 +114,21 @@ export {
   parseAmountInput,
   requirePositive,
   toStroops,
-} from "./utils/amounts.js";
+} from './utils/amounts.js';
 
-export { batchRead, batchReadSafe } from "./utils/batch.js";
+export { batchRead, batchReadSafe } from './utils/batch.js';
+
+export {
+  toUnixSeconds,
+  fromUnixSeconds,
+  seconds,
+  minutes,
+  hours,
+  days,
+  weeks,
+} from './utils/time.js';
+
+export { ratePerSecond } from './utils/rates.js';
+export type { RateResult } from './utils/rates.js';
+
+export { isValidAccountId, isValidContractId } from './utils/validation.js';

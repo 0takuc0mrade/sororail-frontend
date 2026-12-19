@@ -1,25 +1,25 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from 'vitest';
 
 // rpc.Server and Contract are network-bound constructors; the revoke test
 // drives BaseClient.prepare through light fakes so no RPC endpoint is needed.
-vi.mock("@stellar/stellar-sdk", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@stellar/stellar-sdk")>();
+vi.mock('@stellar/stellar-sdk', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@stellar/stellar-sdk')>();
   class FakeServer {
     async getAccount(publicKey: string) {
-      return new actual.Account(publicKey, "123");
+      return new actual.Account(publicKey, '123');
     }
     async simulateTransaction() {
       return {
         _parsed: true,
         latestLedger: 1,
         events: [],
-        transactionData: "",
-        minResourceFee: "0",
-        cost: { transactionSizeBytes: "0", inclusionFee: { total: "0" } },
+        transactionData: '',
+        minResourceFee: '0',
+        cost: { transactionSizeBytes: '0', inclusionFee: { total: '0' } },
         // A native i128 scval; scValToNative turns it into a bigint.
         result: {
           auth: [],
-          retval: actual.nativeToScVal(750n, { type: "i128" }),
+          retval: actual.nativeToScVal(750n, { type: 'i128' }),
         },
       };
     }
@@ -39,7 +39,7 @@ vi.mock("@stellar/stellar-sdk", async (importOriginal) => {
       return this;
     }
     build() {
-      return { toXDR: () => "AAAA" };
+      return { toXDR: () => 'AAAA' };
     }
   }
   return {
@@ -50,45 +50,45 @@ vi.mock("@stellar/stellar-sdk", async (importOriginal) => {
   };
 });
 
-import { VestingClient } from "../src/clients/vesting.js";
+import { VestingClient } from '../src/clients/vesting.js';
 
-const CONTRACT = "CCONTRACTADDRESSFORTESTINGONLYXXXXXXXXXXXXXXXXXXXXXX";
-const ACCOUNT = "GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H";
+const CONTRACT = 'CDKJ56S7K7QC4LG6SFF2OGDTG6N4QBCJOVRWHY7MKCWD5JPQ6MDAHRAM';
+const ACCOUNT = 'GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H';
 
 function client(): VestingClient {
   return new VestingClient({
     contractId: CONTRACT,
-    rpcUrl: "http://localhost:8000",
-    networkPassphrase: "Test SoroRail Network ; July 2026",
+    rpcUrl: 'http://localhost:8000',
+    networkPassphrase: 'Test SoroRail Network ; July 2026',
     publicKey: ACCOUNT,
     allowHttp: true,
   });
 }
 
-describe("VestingClient.revoke (#33)", () => {
-  it("simulates the revoke call and parses the returned amount as a bigint", async () => {
+describe('VestingClient.revoke (#33)', () => {
+  it('simulates the revoke call and parses the returned amount as a bigint', async () => {
     const call = await client().revoke();
     const amount = await call.simulate();
 
-    expect(typeof amount).toBe("bigint");
+    expect(typeof amount).toBe('bigint');
     expect(amount).toBe(750n);
   });
 
-  it("prepares a no-argument revoke against the vesting contract", async () => {
+  it('prepares a no-argument revoke against the vesting contract', async () => {
     const fake = client();
     const prepareSpy = vi.spyOn(
       fake as unknown as {
         prepare: (
           method: string,
           args: unknown[],
-          parse: (value: unknown) => unknown,
+          parse: (value: unknown) => unknown
         ) => Promise<{ simulate: () => Promise<unknown> }>;
       },
-      "prepare",
+      'prepare'
     );
 
     const call = await fake.revoke();
-    expect(prepareSpy).toHaveBeenCalledWith("revoke", [], expect.any(Function));
+    expect(prepareSpy).toHaveBeenCalledWith('revoke', [], expect.any(Function));
 
     // The same call still decodes through the shared amount parser.
     await expect(call.simulate()).resolves.toBe(750n);
@@ -96,11 +96,11 @@ describe("VestingClient.revoke (#33)", () => {
   });
 });
 
-describe("VestingClient.claimable (#35)", () => {
-  it("simulates the claimable read and parses the returned amount as a bigint", async () => {
+describe('VestingClient.claimable (#35)', () => {
+  it('simulates the claimable read and parses the returned amount as a bigint', async () => {
     const amount = await client().claimable();
 
-    expect(typeof amount).toBe("bigint");
+    expect(typeof amount).toBe('bigint');
     expect(amount).toBe(750n);
   });
 
@@ -111,15 +111,15 @@ describe("VestingClient.claimable (#35)", () => {
         read: (
           method: string,
           args: unknown[],
-          parse: (value: unknown) => unknown,
+          parse: (value: unknown) => unknown
         ) => Promise<unknown>;
       },
-      "read",
+      'read'
     );
 
     await fake.claimable();
 
-    expect(readSpy).toHaveBeenCalledWith("claimable", [], expect.any(Function));
+    expect(readSpy).toHaveBeenCalledWith('claimable', [], expect.any(Function));
     readSpy.mockRestore();
   });
 });

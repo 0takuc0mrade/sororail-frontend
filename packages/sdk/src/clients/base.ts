@@ -13,6 +13,7 @@ import {
 
 import { NetworkError, ValidationError, decodeError } from '../errors/index.js';
 import type { AuthEntrySigner, Signer } from '../signers/index.js';
+import { isValidAccountId, isValidContractId } from '../utils/validation.js';
 
 /** The all-zero account. Valid as a simulation source; never a signer (#446). */
 const READ_ONLY_SOURCE = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
@@ -61,6 +62,18 @@ export interface ClientOptions {
    * HTTPS (the default; this must remain `false`).
    */
   allowHttp?: boolean;
+  /**
+   * Retry configuration for transient RPC errors.
+   *
+   * Defaults to 3 attempts with 100ms base delay and exponential backoff.
+   * Only idempotent reads and simulations are retried; submissions never are.
+   */
+  retry?: {
+    /** Maximum number of attempts (including the initial call). Defaults to 3. */
+    attempts?: number;
+    /** Base delay in milliseconds before the first retry. Defaults to 100. */
+    baseDelayMs?: number;
+  };
 }
 
 /** A submitted transaction and its decoded return value. */
@@ -87,11 +100,13 @@ export interface SimulatedResources {
 function isLoopbackRpcUrl(rpcUrl: string): boolean {
   try {
     const url = new URL(rpcUrl);
-    return url.protocol === "http:" &&
-      (url.hostname === "localhost" ||
-        url.hostname === "127.0.0.1" ||
-        url.hostname === "[::1]" ||
-        url.hostname === "::1");
+    return (
+      url.protocol === 'http:' &&
+      (url.hostname === 'localhost' ||
+        url.hostname === '127.0.0.1' ||
+        url.hostname === '[::1]' ||
+        url.hostname === '::1')
+    );
   } catch {
     return false;
   }
@@ -110,6 +125,8 @@ export class PreparedCall<T> {
   readonly #built: Transaction;
   readonly #parse: (value: unknown) => T;
   readonly #networkPassphrase: string;
+  readonly #retryConfig: { attempts: number; baseDelayMs: number };
+  readonly #signal?: AbortSignal;
   readonly #pollAttempts: number;
   readonly #pollIntervalMs: number;
   /**
@@ -125,6 +142,8 @@ export class PreparedCall<T> {
     built: Transaction;
     parse: (value: unknown) => T;
     networkPassphrase: string;
+    retryConfig: { attempts: number; baseDelayMs: number };
+    signal?: AbortSignal;
     pollAttempts?: number;
     pollIntervalMs?: number;
   }) {
@@ -132,6 +151,10 @@ export class PreparedCall<T> {
     this.#built = args.built;
     this.#parse = args.parse;
     this.#networkPassphrase = args.networkPassphrase;
+    this.#retryConfig = args.retryConfig;
+    if (args.signal !== undefined) {
+      this.#signal = args.signal;
+    }
     this.#pollAttempts = args.pollAttempts ?? 30;
     this.#pollIntervalMs = args.pollIntervalMs ?? 1000;
   }
@@ -139,6 +162,94 @@ export class PreparedCall<T> {
   /** The unsigned transaction, as base64 XDR. */
   toXDR(): string {
     return this.#built.toXDR();
+  }
+
+  async #retryOnTransient<R>(
+    operation: () => Promise<R>,
+    isRetryable: (error: unknown) => boolean,
+    signal?: AbortSignal
+  ): Promise<R> {
+    const effectiveSignal = signal ?? this.#signal;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < this.#retryConfig.attempts; attempt++) {
+      if (effectiveSignal?.aborted) {
+        throw new NetworkError('Operation aborted by signal.');
+      }
+
+      try {
+        return await operation();
+      } catch (error) {
+        lastError = error;
+        if (
+          effectiveSignal?.aborted ||
+          !isRetryable(error) ||
+          attempt === this.#retryConfig.attempts - 1
+        ) {
+          throw error;
+        }
+
+        const delay = this.#retryConfig.baseDelayMs * 2 ** attempt;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
+    throw lastError;
+  }
+
+  #isTransientError(error: unknown): boolean {
+    if (error instanceof NetworkError) {
+      const cause = error.cause;
+      if (cause instanceof Error) {
+        const message = cause.message.toLowerCase();
+        if (
+          message.includes('429') ||
+          message.includes('503') ||
+          message.includes('econnreset') ||
+          message.includes('network')
+        ) {
+          return true;
+        }
+      }
+    }
+    if (error instanceof Error) {
+      const message = error.message.toLowerCase();
+      return message.includes('429') || message.includes('503') || message.includes('econnreset');
+    }
+    return false;
+  }
+
+  async #simulateRaw(signal?: AbortSignal): Promise<rpc.Api.SimulateTransactionSuccessResponse> {
+    const effectiveSignal = signal ?? this.#signal;
+    return this.#retryOnTransient(
+      async () => {
+        let response: rpc.Api.SimulateTransactionResponse;
+        try {
+          response = await this.#server.simulateTransaction(this.#built);
+        } catch (cause) {
+          if (effectiveSignal?.aborted) {
+            throw new NetworkError('Simulation was cancelled.', { cause });
+          }
+          throw new NetworkError('Could not reach the network to simulate this call.', {
+            cause,
+          });
+        }
+
+        if (rpc.Api.isSimulationError(response)) {
+          // Decode from the error string, but keep the whole response (events,
+          // ledger) as the cause for diagnosis.
+          throw decodeError(response.error, { cause: response });
+        }
+        if (!rpc.Api.isSimulationSuccess(response)) {
+          throw new NetworkError(
+            'The simulation did not complete. The network may be restoring archived state.',
+            { cause: response }
+          );
+        }
+
+        return response;
+      },
+      (error) => this.#isTransientError(error),
+      effectiveSignal
+    );
   }
 
   /**
@@ -149,30 +260,7 @@ export class PreparedCall<T> {
    * a signature is requested and before any fee is spent.
    */
   async simulate(options?: { signal?: AbortSignal }): Promise<T> {
-    let response: rpc.Api.SimulateTransactionResponse;
-    try {
-      response = await this.#server.simulateTransaction(this.#built);
-    } catch (cause) {
-      if (options?.signal?.aborted) {
-        throw new NetworkError('Simulation was cancelled.', { cause });
-      }
-      throw new NetworkError('Could not reach the network to simulate this call.', {
-        cause,
-      });
-    }
-
-    if (rpc.Api.isSimulationError(response)) {
-      // Decode from the error string, but keep the whole response (events,
-      // ledger) as the cause for diagnosis.
-      throw decodeError(response.error, { cause: response });
-    }
-    if (!rpc.Api.isSimulationSuccess(response)) {
-      throw new NetworkError(
-        'The simulation did not complete. The network may be restoring archived state.',
-        { cause: response }
-      );
-    }
-
+    const response = await this.#simulateRaw(options?.signal);
     const retval = response.result?.retval;
     return this.#parse(retval === undefined ? undefined : scValToNative(retval));
   }
@@ -186,30 +274,7 @@ export class PreparedCall<T> {
     result: T;
     resources: SimulatedResources;
   }> {
-    let response: rpc.Api.SimulateTransactionResponse;
-    try {
-      response = await this.#server.simulateTransaction(this.#built);
-    } catch (cause) {
-      if (options?.signal?.aborted) {
-        throw new NetworkError('Simulation was cancelled.', { cause });
-      }
-      throw new NetworkError('Could not reach the network to simulate this call.', {
-        cause,
-      });
-    }
-
-    if (rpc.Api.isSimulationError(response)) {
-      // Decode from the error string, but keep the whole response (events,
-      // ledger) as the cause for diagnosis.
-      throw decodeError(response.error, { cause: response });
-    }
-    if (!rpc.Api.isSimulationSuccess(response)) {
-      throw new NetworkError(
-        'The simulation did not complete. The network may be restoring archived state.',
-        { cause: response }
-      );
-    }
-
+    const response = await this.#simulateRaw(options?.signal);
     const retval = response.result?.retval;
     const result = this.#parse(retval === undefined ? undefined : scValToNative(retval));
 
@@ -451,16 +516,26 @@ export abstract class BaseClient {
   static readonly ACCOUNT_CACHE_TTL_MS = 5_000;
 
   constructor(options: ClientOptions) {
+    if (!isValidContractId(options.contractId)) {
+      throw new ValidationError(
+        `Invalid contract ID: "${options.contractId}". Expected a valid C... StrKey address.`
+      );
+    }
+    if (options.publicKey && !isValidAccountId(options.publicKey)) {
+      throw new ValidationError(
+        `Invalid public key: "${options.publicKey}". Expected a valid G... StrKey address.`
+      );
+    }
     this.options = options;
     let rpcUrl: URL;
     try {
       rpcUrl = new URL(options.rpcUrl);
     } catch (cause) {
-      throw new ValidationError("The RPC URL is invalid.", { cause });
+      throw new ValidationError('The RPC URL is invalid.', { cause });
     }
-    if (rpcUrl.protocol === "http:" && options.allowHttp && !isLoopbackRpcUrl(options.rpcUrl)) {
+    if (rpcUrl.protocol === 'http:' && options.allowHttp && !isLoopbackRpcUrl(options.rpcUrl)) {
       throw new ValidationError(
-        "allowHttp is only permitted for loopback RPC hosts (localhost, 127.0.0.1, or ::1).",
+        'allowHttp is only permitted for loopback RPC hosts (localhost, 127.0.0.1, or ::1).'
       );
     }
     this.server = new rpc.Server(options.rpcUrl, {
@@ -507,7 +582,8 @@ export abstract class BaseClient {
   protected async prepare<T>(
     method: string,
     args: xdr.ScVal[],
-    parse: (value: unknown) => T
+    parse: (value: unknown) => T,
+    signal?: AbortSignal
   ): Promise<PreparedCall<T>> {
     const { publicKey } = this.options;
     if (!publicKey) {
@@ -518,14 +594,15 @@ export abstract class BaseClient {
 
     const sequence = await this.#getSequence(publicKey);
     // A fresh Account per build: build() advances the source's sequence, and that must not leak into the next build.
-    return this.#assemble(method, args, parse, new Account(publicKey, sequence));
+    return this.#assemble(method, args, parse, new Account(publicKey, sequence), signal);
   }
 
   #assemble<T>(
     method: string,
     args: xdr.ScVal[],
     parse: (value: unknown) => T,
-    source: Account
+    source: Account,
+    signal?: AbortSignal
   ): PreparedCall<T> {
     const { networkPassphrase } = this.options;
     const built = new TransactionBuilder(source, {
@@ -536,11 +613,18 @@ export abstract class BaseClient {
       .setTimeout(this.options.timeoutSeconds ?? 30)
       .build();
 
+    const retryConfig = {
+      attempts: this.options.retry?.attempts ?? 3,
+      baseDelayMs: this.options.retry?.baseDelayMs ?? 100,
+    };
+
     return new PreparedCall({
       server: this.server,
       built,
       parse,
       networkPassphrase,
+      retryConfig,
+      ...(signal !== undefined ? { signal } : {}),
       ...(this.options.pollAttempts !== undefined
         ? { pollAttempts: this.options.pollAttempts }
         : {}),
@@ -563,8 +647,11 @@ export abstract class BaseClient {
   protected async read<T>(
     method: string,
     args: xdr.ScVal[],
-    parse: (value: unknown) => T
+    parse: (value: unknown) => T,
+    signal?: AbortSignal
   ): Promise<T> {
-    return this.#assemble(method, args, parse, new Account(READ_ONLY_SOURCE, '0')).simulate();
+    return this.#assemble(method, args, parse, new Account(READ_ONLY_SOURCE, '0'), signal).simulate(
+      signal ? { signal } : undefined
+    );
   }
 }

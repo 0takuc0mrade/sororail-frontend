@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest';
 
-import * as sdk from "../src/index.js";
+import * as sdk from '../src/index.js';
 
 /**
  * The public runtime exports of `@sororail/sdk`, as of the committed snapshot.
@@ -15,58 +15,72 @@ import * as sdk from "../src/index.js";
  */
 const PUBLIC_EXPORTS = [
   // clients
-  "BaseClient",
-  "PreparedCall",
-  "EscrowClient",
-  "StreamClient",
-  "VestingClient",
-  "RecurringClient",
-  "BatchPayoutClient",
+  'BaseClient',
+  'PreparedCall',
+  'EscrowClient',
+  'StreamClient',
+  'VestingClient',
+  'RecurringClient',
+  'BatchPayoutClient',
   // config
-  "TESTNET_DEFAULTS",
+  'TESTNET_DEFAULTS',
   // errors
-  "ContractError",
-  "NetworkError",
-  "SororailError",
-  "ValidationError",
-  "ErrorCode",
-  "contractForCode",
-  "decodeError",
-  "errorCodeNames",
-  "errorMessages",
-  "extractErrorCode",
-  "throwDecoded",
+  'ContractError',
+  'NetworkError',
+  'SororailError',
+  'ValidationError',
+  'ErrorCode',
+  'contractForCode',
+  'decodeError',
+  'errorCodeNames',
+  'errorMessages',
+  'extractErrorCode',
+  'throwDecoded',
   // signers
-  "FreighterSigner",
-  "KeypairSigner",
-  "NetworkMismatchError",
-  "SigningError",
+  'FreighterSigner',
+  'KeypairSigner',
+  'NetworkMismatchError',
+  'SigningError',
   // types with runtime values
-  "EscrowState",
-  "isTerminalEscrowState",
-  "terminalEscrowStates",
+  'EscrowState',
+  'isTerminalEscrowState',
+  'terminalEscrowStates',
   // amounts
-  "STROOPS_DECIMALS",
-  "formatAmount",
-  "fromStroops",
-  "requirePositive",
-  "toStroops",
+  'STROOPS_DECIMALS',
+  'formatAmount',
+  'fromStroops',
+  'parseAmountInput',
+  'requirePositive',
+  'toStroops',
   // batching
-  "batchRead",
-  "batchReadSafe",
+  'batchRead',
+  'batchReadSafe',
+  // time helpers
+  'toUnixSeconds',
+  'fromUnixSeconds',
+  'seconds',
+  'minutes',
+  'hours',
+  'days',
+  'weeks',
+  // rate helpers
+  'ratePerSecond',
+  // validation helpers
+  'isValidAccountId',
+  'isValidContractId',
 ];
 
-describe("public API surface", () => {
-  it("matches the committed export snapshot", () => {
+describe('public API surface', () => {
+  it('matches the committed export snapshot', () => {
     // `__esModule` (and other double-underscore helpers) can be injected by the
     // module runner for interop; they are not part of the SDK's surface.
     const exported = Object.keys(sdk)
-      .filter((name) => !name.startsWith("__"))
+      .filter((name) => !name.startsWith('__'))
       .sort();
     expect(exported).toEqual([...PUBLIC_EXPORTS].sort());
   });
 
-  it("lists no export twice", () => {
+  it('lists no export twice', () => {
     expect(new Set(PUBLIC_EXPORTS).size).toBe(PUBLIC_EXPORTS.length);
   });
 });
