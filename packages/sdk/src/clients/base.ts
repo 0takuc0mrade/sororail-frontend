@@ -11,7 +11,7 @@ import {
   type Transaction,
 } from '@stellar/stellar-sdk';
 
-import { NetworkError, ValidationError, decodeError } from '../errors/index.js';
+import { NetworkError, TimeoutError, ValidationError, decodeError } from '../errors/index.js';
 import type { AuthEntrySigner, Signer } from '../signers/index.js';
 import { isValidAccountId, isValidContractId } from '../utils/validation.js';
 
@@ -62,6 +62,30 @@ export interface ClientOptions {
    * HTTPS (the default; this must remain `false`).
    */
   allowHttp?: boolean;
+  /**
+   * Maximum time in milliseconds to wait for each RPC call.
+   *
+   * Applies to account loads, simulations and reads: when it elapses the call
+   * is abandoned and a {@link TimeoutError} is thrown. It does not apply to
+   * signing, submission or confirmation polling (see `pollAttempts` and
+   * `pollIntervalMs`), so a user deliberating in a wallet is never cut off.
+   * Unset means no limit.
+   */
+  timeoutMs?: number;
+  /**
+   * Multiplier applied to the simulated transaction fee before signing.
+   * Defaults to 1 (no change). Use a value above 1 during surge pricing, e.g.
+   * `1.5` adds a 50% buffer against `txINSUFFICIENT_FEE`.
+   */
+  feeMultiplier?: number;
+  /**
+   * Hard cap, in stroops (a non-negative integer string), on the fee this
+   * client will sign. Checked after `feeMultiplier` is applied and before the
+   * wallet is asked to sign, so a fee spike is rejected with a
+   * {@link ValidationError} instead of being paid. Enforced even when
+   * `feeMultiplier` is left at 1.
+   */
+  maxFee?: string;
   /**
    * Retry configuration for transient RPC errors.
    *
@@ -120,6 +144,68 @@ function isLoopbackRpcUrl(rpcUrl: string): boolean {
  * anyone to sign it. That is what makes a confirmation screen honest, so
  * nothing here collapses the steps behind a single "just do it" call.
  */
+/**
+ * Combines the caller's signal with a per-call timeout. Returns `signal`
+ * unchanged when no timeout is configured.
+ */
+function withTimeout(timeoutMs: number | undefined, signal?: AbortSignal): AbortSignal | undefined {
+  if (timeoutMs === undefined) {
+    return signal;
+  }
+  const timeout = AbortSignal.timeout(timeoutMs);
+  if (signal === undefined) {
+    return timeout;
+  }
+  const combined = new AbortController();
+  const forward = (from: AbortSignal) => () => combined.abort(from.reason);
+  for (const from of [signal, timeout]) {
+    if (from.aborted) {
+      combined.abort(from.reason);
+      break;
+    }
+    from.addEventListener('abort', forward(from), { once: true });
+  }
+  return combined.signal;
+}
+
+/** True when `signal` fired because its timeout elapsed, not because a caller aborted. */
+function timedOut(signal: AbortSignal | undefined): boolean {
+  const reason: unknown = signal?.reason;
+  return signal?.aborted === true && reason instanceof Error && reason.name === 'TimeoutError';
+}
+
+/** The error for an aborted signal: a timeout becomes {@link TimeoutError}. */
+function abortError(signal: AbortSignal | undefined, message: string, cause?: unknown): Error {
+  return timedOut(signal)
+    ? new TimeoutError('RPC call aborted: request timeout exceeded.', { cause })
+    : new NetworkError(message, { cause });
+}
+
+/** Rejects with the signal's reason as soon as it aborts, even if `promise` never settles. */
+function abortable<R>(promise: Promise<R>, signal: AbortSignal | undefined): Promise<R> {
+  if (signal === undefined) {
+    return promise;
+  }
+  return new Promise<R>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    );
+  });
+}
+
 export class PreparedCall<T> {
   readonly #server: rpc.Server;
   readonly #built: Transaction;
@@ -127,6 +213,9 @@ export class PreparedCall<T> {
   readonly #networkPassphrase: string;
   readonly #retryConfig: { attempts: number; baseDelayMs: number };
   readonly #signal?: AbortSignal;
+  readonly #timeoutMs: number | undefined;
+  readonly #feeMultiplier: number;
+  readonly #maxFee: bigint | undefined;
   readonly #pollAttempts: number;
   readonly #pollIntervalMs: number;
   /**
@@ -144,6 +233,9 @@ export class PreparedCall<T> {
     networkPassphrase: string;
     retryConfig: { attempts: number; baseDelayMs: number };
     signal?: AbortSignal;
+    timeoutMs?: number;
+    feeMultiplier?: number;
+    maxFee?: string;
     pollAttempts?: number;
     pollIntervalMs?: number;
   }) {
@@ -155,6 +247,9 @@ export class PreparedCall<T> {
     if (args.signal !== undefined) {
       this.#signal = args.signal;
     }
+    this.#timeoutMs = args.timeoutMs;
+    this.#feeMultiplier = args.feeMultiplier ?? 1;
+    this.#maxFee = args.maxFee === undefined ? undefined : BigInt(args.maxFee);
     this.#pollAttempts = args.pollAttempts ?? 30;
     this.#pollIntervalMs = args.pollIntervalMs ?? 1000;
   }
@@ -173,7 +268,7 @@ export class PreparedCall<T> {
     let lastError: unknown;
     for (let attempt = 0; attempt < this.#retryConfig.attempts; attempt++) {
       if (effectiveSignal?.aborted) {
-        throw new NetworkError('Operation aborted by signal.');
+        throw abortError(effectiveSignal, 'Operation aborted by signal.');
       }
 
       try {
@@ -218,15 +313,18 @@ export class PreparedCall<T> {
   }
 
   async #simulateRaw(signal?: AbortSignal): Promise<rpc.Api.SimulateTransactionSuccessResponse> {
-    const effectiveSignal = signal ?? this.#signal;
+    const effectiveSignal = withTimeout(this.#timeoutMs, signal ?? this.#signal);
     return this.#retryOnTransient(
       async () => {
         let response: rpc.Api.SimulateTransactionResponse;
         try {
-          response = await this.#server.simulateTransaction(this.#built);
+          response = await abortable(
+            this.#server.simulateTransaction(this.#built),
+            effectiveSignal
+          );
         } catch (cause) {
           if (effectiveSignal?.aborted) {
-            throw new NetworkError('Simulation was cancelled.', { cause });
+            throw abortError(effectiveSignal, 'Simulation was cancelled.', cause);
           }
           throw new NetworkError('Could not reach the network to simulate this call.', {
             cause,
@@ -440,6 +538,8 @@ export class PreparedCall<T> {
       }
     }
 
+    assembled = this.#applyFeePolicy(assembled);
+
     const signedXdr = await signer.signTransaction(assembled.toXDR(), {
       networkPassphrase: this.#networkPassphrase,
     });
@@ -462,6 +562,31 @@ export class PreparedCall<T> {
 
     const confirmed = await this.#confirm(sent.hash, options?.signal);
     return { hash: sent.hash, result: confirmed };
+  }
+
+  /**
+   * Applies `feeMultiplier` and enforces `maxFee`, after simulation and before
+   * anything is signed. The cap is checked even when the multiplier is 1.
+   */
+  #applyFeePolicy(assembled: Transaction): Transaction {
+    if (this.#feeMultiplier === 1 && this.#maxFee === undefined) {
+      return assembled;
+    }
+    const current = BigInt(assembled.fee);
+    const adjusted =
+      this.#feeMultiplier === 1
+        ? current
+        : BigInt(Math.ceil(Number(current) * this.#feeMultiplier));
+
+    if (this.#maxFee !== undefined && adjusted > this.#maxFee) {
+      throw new ValidationError(
+        `Computed fee ${adjusted} stroops exceeds maxFee ${this.#maxFee}. Network conditions require more than the configured maximum.`
+      );
+    }
+    if (adjusted === current) {
+      return assembled;
+    }
+    return TransactionBuilder.cloneFrom(assembled, { fee: adjusted.toString() }).build();
   }
 
   /** Polls until the transaction is in a ledger, then decodes its result. */
@@ -526,6 +651,21 @@ export abstract class BaseClient {
         `Invalid public key: "${options.publicKey}". Expected a valid G... StrKey address.`
       );
     }
+    if (
+      options.timeoutMs !== undefined &&
+      (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0)
+    ) {
+      throw new ValidationError('timeoutMs must be a positive number of milliseconds.');
+    }
+    if (
+      options.feeMultiplier !== undefined &&
+      (!Number.isFinite(options.feeMultiplier) || options.feeMultiplier < 1)
+    ) {
+      throw new ValidationError('feeMultiplier must be a finite number of at least 1.');
+    }
+    if (options.maxFee !== undefined && !/^\d+$/.test(options.maxFee)) {
+      throw new ValidationError('maxFee must be a non-negative integer number of stroops.');
+    }
     this.options = options;
     let rpcUrl: URL;
     try {
@@ -557,7 +697,7 @@ export abstract class BaseClient {
     this.#sequenceCache.clear();
   }
 
-  async #getSequence(publicKey: string): Promise<string> {
+  async #getSequence(publicKey: string, signal?: AbortSignal): Promise<string> {
     const cached = this.#sequenceCache.get(publicKey);
     if (cached && Date.now() - cached.fetchedAt < BaseClient.ACCOUNT_CACHE_TTL_MS) {
       return cached.sequence;
@@ -565,8 +705,11 @@ export abstract class BaseClient {
 
     let account: Account;
     try {
-      account = await this.server.getAccount(publicKey);
+      account = await abortable(this.server.getAccount(publicKey), signal);
     } catch (cause) {
+      if (signal?.aborted) {
+        throw abortError(signal, `Loading account ${publicKey} was cancelled.`, cause);
+      }
       throw new NetworkError(
         `Could not load account ${publicKey}. On testnet an account must be funded by friendbot before it can be used.`,
         { cause }
@@ -592,7 +735,10 @@ export abstract class BaseClient {
       );
     }
 
-    const sequence = await this.#getSequence(publicKey);
+    const sequence = await this.#getSequence(
+      publicKey,
+      withTimeout(this.options.timeoutMs, signal)
+    );
     // A fresh Account per build: build() advances the source's sequence, and that must not leak into the next build.
     return this.#assemble(method, args, parse, new Account(publicKey, sequence), signal);
   }
@@ -625,6 +771,11 @@ export abstract class BaseClient {
       networkPassphrase,
       retryConfig,
       ...(signal !== undefined ? { signal } : {}),
+      ...(this.options.timeoutMs !== undefined ? { timeoutMs: this.options.timeoutMs } : {}),
+      ...(this.options.feeMultiplier !== undefined
+        ? { feeMultiplier: this.options.feeMultiplier }
+        : {}),
+      ...(this.options.maxFee !== undefined ? { maxFee: this.options.maxFee } : {}),
       ...(this.options.pollAttempts !== undefined
         ? { pollAttempts: this.options.pollAttempts }
         : {}),
@@ -632,6 +783,65 @@ export abstract class BaseClient {
         ? { pollIntervalMs: this.options.pollIntervalMs }
         : {}),
     });
+  }
+
+  /**
+   * Fetches this contract's events with automatic cursor pagination.
+   *
+   * Yields each event's topics and data as raw `ScVal`s, ready for
+   * `decodeEvent`. Stops when the RPC has no more events, and ends quietly if
+   * the requested ledger has aged out of the RPC's retention window.
+   *
+   * @param options.fromLedger First ledger to read (inclusive). Defaults to 0.
+   * @param options.limit Events per page. Defaults to 100.
+   */
+  async *events(options?: {
+    fromLedger?: number;
+    limit?: number;
+  }): AsyncGenerator<{ topics: xdr.ScVal[]; data: xdr.ScVal; ledger: number }> {
+    const limit = options?.limit ?? 100;
+    const startLedger = options?.fromLedger ?? 0;
+    const { contractId } = this.options;
+    let cursor: string | undefined;
+
+    for (;;) {
+      let response: rpc.Api.GetEventsResponse;
+      try {
+        response = await this.server.getEvents({
+          ...(cursor !== undefined ? { cursor } : { startLedger }),
+          filters: [{ type: 'contract', contractIds: [contractId] }],
+          limit,
+        });
+      } catch (cause) {
+        const message = cause instanceof Error ? cause.message : String(cause);
+        if (message.includes('ledger') && message.includes('not found')) {
+          return;
+        }
+        throw new NetworkError('Could not fetch events.', { cause });
+      }
+
+      if (response.events.length === 0) {
+        return;
+      }
+
+      for (const event of response.events) {
+        const eventContractId =
+          typeof event.contractId === 'string' ? event.contractId : event.contractId?.contractId();
+        if (event.type === 'contract' && eventContractId === contractId) {
+          yield { topics: event.topic, data: event.value, ledger: Number(event.ledger) };
+        }
+      }
+
+      const last = response.events[response.events.length - 1] as
+        { pagingToken?: string; id?: string } | undefined;
+      const next = response.cursor || last?.pagingToken || last?.id;
+      // A short page, or a cursor that did not advance, means there is nothing more
+      // to read; the latter also stops a misbehaving RPC from looping us forever.
+      if (!next || next === cursor || response.events.length < limit) {
+        return;
+      }
+      cursor = next;
+    }
   }
 
   /**

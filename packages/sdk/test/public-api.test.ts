@@ -36,6 +36,7 @@ const PUBLIC_EXPORTS = [
   'errorMessages',
   'extractErrorCode',
   'isContractError',
+  'TimeoutError',
   'throwDecoded',
   // signers
   'FreighterSigner',
@@ -69,6 +70,9 @@ const PUBLIC_EXPORTS = [
   // validation helpers
   'isValidAccountId',
   'isValidContractId',
+  // accrual math
+  'accruedAt',
+  'vestedAt',
   // math helpers
   'splitBps',
   // transaction polling

@@ -74,6 +74,7 @@ export {
   ContractError,
   NetworkError,
   SororailError,
+  TimeoutError,
   ValidationError,
   ErrorCode,
   contractForCode,
@@ -145,3 +146,5 @@ export type {
 
 export { decodeEvent } from './events/index.js';
 export type { DecodedEvent, RawEvent } from './events/index.js';
+
+export { accruedAt, vestedAt } from './utils/accrual.js';

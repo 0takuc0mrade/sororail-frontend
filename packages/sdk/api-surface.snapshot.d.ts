@@ -46,6 +46,30 @@ export interface ClientOptions {
    */
   allowHttp?: boolean;
   /**
+   * Maximum time in milliseconds to wait for each RPC call.
+   *
+   * Applies to account loads, simulations and reads: when it elapses the call
+   * is abandoned and a {@link TimeoutError} is thrown. It does not apply to
+   * signing, submission or confirmation polling (see `pollAttempts` and
+   * `pollIntervalMs`), so a user deliberating in a wallet is never cut off.
+   * Unset means no limit.
+   */
+  timeoutMs?: number;
+  /**
+   * Multiplier applied to the simulated transaction fee before signing.
+   * Defaults to 1 (no change). Use a value above 1 during surge pricing, e.g.
+   * `1.5` adds a 50% buffer against `txINSUFFICIENT_FEE`.
+   */
+  feeMultiplier?: number;
+  /**
+   * Hard cap, in stroops (a non-negative integer string), on the fee this
+   * client will sign. Checked after `feeMultiplier` is applied and before the
+   * wallet is asked to sign, so a fee spike is rejected with a
+   * {@link ValidationError} instead of being paid. Enforced even when
+   * `feeMultiplier` is left at 1.
+   */
+  maxFee?: string;
+  /**
    * Retry configuration for transient RPC errors.
    *
    * Defaults to 3 attempts with 100ms base delay and exponential backoff.
@@ -77,14 +101,6 @@ export interface SimulatedResources {
   /** The storage footprint, if present. */
   footprint?: xdr.LedgerFootprint;
 }
-/**
- * A built, unsent contract call.
- *
- * The stages are deliberately separate — build, simulate, sign, send, confirm
- * — so a caller can inspect exactly what a transaction will do before asking
- * anyone to sign it. That is what makes a confirmation screen honest, so
- * nothing here collapses the steps behind a single "just do it" call.
- */
 export declare class PreparedCall<T> {
   #private;
   constructor(args: {
@@ -97,6 +113,9 @@ export declare class PreparedCall<T> {
       baseDelayMs: number;
     };
     signal?: AbortSignal;
+    timeoutMs?: number;
+    feeMultiplier?: number;
+    maxFee?: string;
     pollAttempts?: number;
     pollIntervalMs?: number;
   });
@@ -175,6 +194,21 @@ export declare abstract class BaseClient {
     parse: (value: unknown) => T,
     signal?: AbortSignal
   ): Promise<PreparedCall<T>>;
+  /**
+   * Fetches this contract's events with automatic cursor pagination.
+   *
+   * Yields each event's topics and data as raw `ScVal`s, ready for
+   * `decodeEvent`. Stops when the RPC has no more events, and ends quietly if
+   * the requested ledger has aged out of the RPC's retention window.
+   *
+   * @param options.fromLedger First ledger to read (inclusive). Defaults to 0.
+   * @param options.limit Events per page. Defaults to 100.
+   */
+  events(options?: { fromLedger?: number; limit?: number }): AsyncGenerator<{
+    topics: xdr.ScVal[];
+    data: xdr.ScVal;
+    ledger: number;
+  }>;
   /**
    * Builds a call and simulates it immediately. For read-only methods.
    *
@@ -921,6 +955,10 @@ export declare function isContractError<T extends ErrorCodeName>(
 export declare class NetworkError extends SororailError {
   readonly name: string;
 }
+/** Thrown when an RPC call exceeds the configured `timeoutMs`. */
+export declare class TimeoutError extends SororailError {
+  readonly name: string;
+}
 /** Thrown when arguments fail validation before anything is sent. */
 export declare class ValidationError extends SororailError {
   readonly name: string;
@@ -1198,6 +1236,7 @@ export {
   ContractError,
   NetworkError,
   SororailError,
+  TimeoutError,
   ValidationError,
   ErrorCode,
   contractForCode,
@@ -1259,6 +1298,7 @@ export type {
 } from './utils/transaction.js';
 export { decodeEvent } from './events/index.js';
 export type { DecodedEvent, RawEvent } from './events/index.js';
+export { accruedAt, vestedAt } from './utils/accrual.js';
 
 // ---- src/signers/index.d.ts ----
 import { SororailError } from '../errors/index.js';
@@ -1590,6 +1630,34 @@ export interface EqualSplitReceipt {
   dust: bigint;
   memo: Uint8Array | null;
 }
+
+// ---- src/utils/accrual.d.ts ----
+import type { Grant, Stream } from '../types/index.js';
+/**
+ * The amount a stream has accrued by `ts` that its recipient has not yet
+ * withdrawn.
+ *
+ * Mirrors the stream contract's `accrued_at` less `withdrawn`: accrual runs at
+ * `ratePerSecond` from `start`, stops at `stop` or at cancellation (whichever
+ * is first), and never exceeds `deposited`. Never negative.
+ *
+ * @param stream The stream record
+ * @param ts Timestamp in seconds
+ */
+export declare function accruedAt(stream: Stream, ts: bigint): bigint;
+/**
+ * The amount a vesting grant has vested by `ts` that its beneficiary has not
+ * yet claimed.
+ *
+ * Mirrors the vesting contract's `vested_amount` less `claimed`: nothing
+ * vests before `start + cliff`, everything has vested at `start + duration`,
+ * and in between it vests linearly *from `start`* (so the amount steps up at
+ * the cliff). A revoked grant stops vesting at `revokedAt`. Never negative.
+ *
+ * @param grant The grant record
+ * @param ts Timestamp in seconds
+ */
+export declare function vestedAt(grant: Grant, ts: bigint): bigint;
 
 // ---- src/utils/amounts.d.ts ----
 /**
