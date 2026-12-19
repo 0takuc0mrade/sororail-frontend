@@ -897,6 +897,26 @@ export declare class ContractError extends SororailError {
     cause: unknown;
   };
 }
+/**
+ * Type guard that narrows an unknown error to a ContractError with a specific code.
+ *
+ * Usage:
+ * ```ts
+ * try {
+ *   await stream.withdraw();
+ * } catch (e) {
+ *   if (isContractError(e, "StreamInsufficientAccrued")) {
+ *     // e is narrowed to ContractError with variant "StreamInsufficientAccrued"
+ *   }
+ * }
+ * ```
+ */
+export declare function isContractError<T extends ErrorCodeName>(
+  error: unknown,
+  name: T
+): error is ContractError & {
+  variant: T;
+};
 /** Thrown when a call could not be simulated or submitted at all. */
 export declare class NetworkError extends SororailError {
   readonly name: string;
@@ -934,6 +954,175 @@ export declare function decodeError(
 ): SororailError;
 /** Rethrows `input` as a typed SoroRail error. Never returns. */
 export declare function throwDecoded(input: unknown): never;
+
+// ---- src/events/index.d.ts ----
+import { xdr } from '@stellar/stellar-sdk';
+import type { ContractName } from '../errors/index.js';
+export interface RawEvent {
+  type: string;
+  contractId?: string;
+  topics: xdr.ScVal[];
+  data: xdr.ScVal;
+}
+type EscrowEvent =
+  | {
+      type: 'Initialized';
+      depositor: string;
+      beneficiary: string;
+      arbiter: string | null;
+      token: string;
+      amount: bigint;
+      deadline: bigint;
+    }
+  | {
+      type: 'Funded';
+      amount: bigint;
+    }
+  | {
+      type: 'Released';
+      beneficiary: string;
+      amount: bigint;
+    }
+  | {
+      type: 'Refunded';
+      depositor: string;
+      amount: bigint;
+    }
+  | {
+      type: 'Disputed';
+      caller: string;
+    }
+  | {
+      type: 'Resolved';
+      beneficiaryAmount: bigint;
+      depositorAmount: bigint;
+    };
+type StreamEvent =
+  | {
+      type: 'StreamCreated';
+      id: bigint;
+      sender: string;
+      recipient: string;
+      token: string;
+      ratePerSecond: bigint;
+      startsAt: bigint;
+      endsAt: bigint;
+    }
+  | {
+      type: 'StreamWithdrawn';
+      id: bigint;
+      recipient: string;
+      amount: bigint;
+    }
+  | {
+      type: 'StreamCancelled';
+      id: bigint;
+      sender: string;
+      remainingBalance: bigint;
+    }
+  | {
+      type: 'StreamPaused';
+      id: bigint;
+    }
+  | {
+      type: 'StreamResumed';
+      id: bigint;
+    };
+type VestingEvent =
+  | {
+      type: 'VestingCreated';
+      id: bigint;
+      beneficiary: string;
+      token: string;
+      totalAmount: bigint;
+      startTime: bigint;
+      cliffTime: bigint;
+      endTime: bigint;
+    }
+  | {
+      type: 'VestingClaimed';
+      id: bigint;
+      beneficiary: string;
+      amount: bigint;
+    }
+  | {
+      type: 'VestingRevoked';
+      id: bigint;
+      unvestedAmount: bigint;
+    };
+type RecurringEvent =
+  | {
+      type: 'SubscriptionCreated';
+      id: bigint;
+      subscriber: string;
+      recipient: string;
+      token: string;
+      amount: bigint;
+      interval: bigint;
+    }
+  | {
+      type: 'PaymentProcessed';
+      id: bigint;
+      amount: bigint;
+      timestamp: bigint;
+    }
+  | {
+      type: 'SubscriptionCancelled';
+      id: bigint;
+      timestamp: bigint;
+    };
+type BatchPayoutEvent =
+  | {
+      type: 'BatchCreated';
+      id: bigint;
+      sender: string;
+      token: string;
+      recipientCount: number;
+    }
+  | {
+      type: 'PayoutExecuted';
+      id: bigint;
+      recipient: string;
+      amount: bigint;
+    }
+  | {
+      type: 'BatchCompleted';
+      id: bigint;
+      totalAmount: bigint;
+    };
+export type DecodedEvent =
+  | (EscrowEvent & {
+      contract: 'escrow';
+    })
+  | (StreamEvent & {
+      contract: 'stream';
+    })
+  | (VestingEvent & {
+      contract: 'vesting';
+    })
+  | (RecurringEvent & {
+      contract: 'recurring';
+    })
+  | (BatchPayoutEvent & {
+      contract: 'batch_payout';
+    });
+/**
+ * Decode a contract event into a typed discriminated union.
+ *
+ * @param contract - The contract that emitted the event
+ * @param rawEvent - The raw event from the RPC including topics and data
+ * @returns A typed event object with discriminated union based on event type
+ *
+ * @example
+ * ```ts
+ * const event = decodeEvent("escrow", rawEvent);
+ * if (event.type === "Released") {
+ *   console.log(`${event.beneficiary} received ${event.amount}`);
+ * }
+ * ```
+ */
+export declare function decodeEvent(contract: ContractName, rawEvent: RawEvent): DecodedEvent;
+export {};
 
 // ---- src/index.d.ts ----
 /**
@@ -1016,6 +1205,7 @@ export {
   errorCodeNames,
   errorMessages,
   extractErrorCode,
+  isContractError,
   throwDecoded,
 } from './errors/index.js';
 export type { ContractName, ErrorCodeName, ErrorCodeValue } from './errors/index.js';
@@ -1060,6 +1250,15 @@ export {
 export { ratePerSecond } from './utils/rates.js';
 export type { RateResult } from './utils/rates.js';
 export { isValidAccountId, isValidContractId } from './utils/validation.js';
+export { splitBps } from './utils/math.js';
+export { waitForTransaction } from './utils/transaction.js';
+export type {
+  TransactionResult,
+  TransactionStatus,
+  WaitForTransactionOptions,
+} from './utils/transaction.js';
+export { decodeEvent } from './events/index.js';
+export type { DecodedEvent, RawEvent } from './events/index.js';
 
 // ---- src/signers/index.d.ts ----
 import { SororailError } from '../errors/index.js';
@@ -1512,6 +1711,25 @@ export declare function batchReadSafe<T>(
   calls: Array<() => Promise<T>>
 ): Promise<PromiseSettledResult<T>[]>;
 
+// ---- src/utils/math.d.ts ----
+/**
+ * Split an amount by basis points with identical rounding to common::math::split_bps.
+ *
+ * Returns `[high, low]` where `high` is the BPS share and `low` is the remainder.
+ * Halves always sum to exactly the original amount.
+ *
+ * @param amount - The total amount to split (in stroops)
+ * @param bps - Basis points (0-10,000, where 10,000 = 100%)
+ * @throws {ValidationError} When bps is above 10,000
+ *
+ * @example
+ * ```ts
+ * const [fee, remainder] = splitBps(1000n, 250); // 2.5% fee
+ * // fee = 25n, remainder = 975n
+ * ```
+ */
+export declare function splitBps(amount: bigint, bps: number): [bigint, bigint];
+
 // ---- src/utils/rates.d.ts ----
 export interface RateResult {
   rate: bigint;
@@ -1557,6 +1775,52 @@ export declare const minutes = 60n;
 export declare const hours = 3600n;
 export declare const days = 86400n;
 export declare const weeks = 604800n;
+
+// ---- src/utils/transaction.d.ts ----
+import { rpc } from '@stellar/stellar-sdk';
+export type TransactionStatus = 'SUCCESS' | 'FAILED' | 'NOT_FOUND';
+export interface WaitForTransactionOptions {
+  timeoutMs?: number;
+  intervalMs?: number;
+  signal?: AbortSignal;
+}
+export interface TransactionResult<T = unknown> {
+  status: TransactionStatus;
+  ledger?: number;
+  returnValue?: T;
+}
+/**
+ * Wait for a transaction to be confirmed with timeout and abort support.
+ *
+ * Polls getTransaction until the transaction reaches a terminal state or the
+ * timeout is exceeded.
+ *
+ * @param server - The RPC server instance
+ * @param hash - Transaction hash to poll
+ * @param options - Configuration for timeout, interval, and abort signal
+ * @returns Transaction result with status, ledger, and decoded return value
+ * @throws {NetworkError} When the transaction cannot be retrieved or times out
+ *
+ * @example
+ * ```ts
+ * const controller = new AbortController();
+ * const result = await waitForTransaction(server, hash, {
+ *   timeoutMs: 60_000,
+ *   intervalMs: 1_000,
+ *   signal: controller.signal
+ * });
+ *
+ * if (result.status === "SUCCESS") {
+ *   console.log("Transaction confirmed in ledger", result.ledger);
+ *   console.log("Return value:", result.returnValue);
+ * }
+ * ```
+ */
+export declare function waitForTransaction<T = unknown>(
+  server: rpc.Server,
+  hash: string,
+  options?: WaitForTransactionOptions
+): Promise<TransactionResult<T>>;
 
 // ---- src/utils/validation.d.ts ----
 export declare function isValidAccountId(value: string): boolean;

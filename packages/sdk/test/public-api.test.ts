@@ -35,6 +35,7 @@ const PUBLIC_EXPORTS = [
   'errorCodeNames',
   'errorMessages',
   'extractErrorCode',
+  'isContractError',
   'throwDecoded',
   // signers
   'FreighterSigner',
@@ -68,6 +69,12 @@ const PUBLIC_EXPORTS = [
   // validation helpers
   'isValidAccountId',
   'isValidContractId',
+  // math helpers
+  'splitBps',
+  // transaction polling
+  'waitForTransaction',
+  // event decoding
+  'decodeEvent',
 ];
 
 describe('public API surface', () => {

@@ -1,30 +1,20 @@
-import {
-  ErrorCode,
-  errorCodeNames,
-  errorMessages,
-  type ErrorCodeName,
-} from "./codes.js";
+import { ErrorCode, errorCodeNames, errorMessages, type ErrorCodeName } from './codes.js';
 
 export { ErrorCode, errorCodeNames, errorMessages };
-export type { ErrorCodeName, ErrorCodeValue } from "./codes.js";
+export type { ErrorCodeName, ErrorCodeValue } from './codes.js';
 
 /** Which contract a decoded error came from, inferred from its code range. */
 export type ContractName =
-  | "escrow"
-  | "stream"
-  | "vesting"
-  | "recurring"
-  | "batch_payout"
-  | "common";
+  'escrow' | 'stream' | 'vesting' | 'recurring' | 'batch_payout' | 'common';
 
 /** Maps a code to the contract that owns its reserved range. */
 export function contractForCode(code: number): ContractName {
-  if (code >= 100 && code <= 119) return "batch_payout";
-  if (code >= 80 && code <= 99) return "recurring";
-  if (code >= 60 && code <= 79) return "vesting";
-  if (code >= 40 && code <= 59) return "stream";
-  if (code >= 20 && code <= 39) return "escrow";
-  return "common";
+  if (code >= 100 && code <= 119) return 'batch_payout';
+  if (code >= 80 && code <= 99) return 'recurring';
+  if (code >= 60 && code <= 79) return 'vesting';
+  if (code >= 40 && code <= 59) return 'stream';
+  if (code >= 20 && code <= 39) return 'escrow';
+  return 'common';
 }
 
 /**
@@ -36,7 +26,7 @@ export function contractForCode(code: number): ContractName {
  * `toString()` stays a one-line `Name: message` and never includes `cause`.
  */
 export class SororailError extends Error {
-  override readonly name: string = "SororailError";
+  override readonly name: string = 'SororailError';
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
   }
@@ -62,19 +52,19 @@ export class SororailError extends Error {
  * `name` gives the variant, and `message` is the sentence to show a user.
  */
 export class ContractError extends SororailError {
-  override readonly name: string = "ContractError";
+  override readonly name: string = 'ContractError';
   /** The ABI integer. Stable across contract versions. */
   readonly code: number;
   /** The variant name, e.g. `StreamInsufficientAccrued`. */
-  readonly variant: ErrorCodeName | "Unknown";
+  readonly variant: ErrorCodeName | 'Unknown';
   /** Which contract owns this code's range. */
   readonly contract: ContractName;
 
   constructor(
     code: number,
-    variant: ErrorCodeName | "Unknown",
+    variant: ErrorCodeName | 'Unknown',
     message: string,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown }
   ) {
     super(message, options);
     this.code = code;
@@ -97,14 +87,35 @@ export class ContractError extends SororailError {
   }
 }
 
+/**
+ * Type guard that narrows an unknown error to a ContractError with a specific code.
+ *
+ * Usage:
+ * ```ts
+ * try {
+ *   await stream.withdraw();
+ * } catch (e) {
+ *   if (isContractError(e, "StreamInsufficientAccrued")) {
+ *     // e is narrowed to ContractError with variant "StreamInsufficientAccrued"
+ *   }
+ * }
+ * ```
+ */
+export function isContractError<T extends ErrorCodeName>(
+  error: unknown,
+  name: T
+): error is ContractError & { variant: T } {
+  return error instanceof ContractError && error.variant === name;
+}
+
 /** Thrown when a call could not be simulated or submitted at all. */
 export class NetworkError extends SororailError {
-  override readonly name: string = "NetworkError";
+  override readonly name: string = 'NetworkError';
 }
 
 /** Thrown when arguments fail validation before anything is sent. */
 export class ValidationError extends SororailError {
-  override readonly name: string = "ValidationError";
+  override readonly name: string = 'ValidationError';
 }
 
 /**
@@ -117,10 +128,10 @@ export class ValidationError extends SororailError {
  */
 export function extractErrorCode(input: unknown): number | undefined {
   const text =
-    typeof input === "string"
+    typeof input === 'string'
       ? input
       : input instanceof Error
-        ? `${input.message} ${JSON.stringify((input as { cause?: unknown }).cause ?? "")}`
+        ? `${input.message} ${JSON.stringify((input as { cause?: unknown }).cause ?? '')}`
         : (() => {
             try {
               return JSON.stringify(input);
@@ -160,7 +171,7 @@ export function extractErrorCode(input: unknown): number | undefined {
 export function decodeError(input: unknown, options?: { cause?: unknown }): SororailError {
   if (input instanceof SororailError) return input;
 
-  const cause = options && "cause" in options ? options.cause : input;
+  const cause = options && 'cause' in options ? options.cause : input;
   const code = extractErrorCode(input);
   if (code !== undefined) {
     const variant = errorCodeNames.get(code);
@@ -169,9 +180,9 @@ export function decodeError(input: unknown, options?: { cause?: unknown }): Soro
     }
     return new ContractError(
       code,
-      "Unknown",
+      'Unknown',
       `The contract failed with code ${code}, which this version of the SDK does not recognise. It may be newer than the SDK.`,
-      { cause },
+      { cause }
     );
   }
 
@@ -181,9 +192,9 @@ export function decodeError(input: unknown, options?: { cause?: unknown }): Soro
   const message =
     input instanceof Error
       ? input.message
-      : typeof input === "string"
+      : typeof input === 'string'
         ? input
-        : "The network returned an error. See `cause` for the original response.";
+        : 'The network returned an error. See `cause` for the original response.';
   return new NetworkError(message, { cause });
 }
 
