@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   ContractError,
@@ -6,12 +6,12 @@ import {
   NetworkMismatchError,
   SigningError,
   ValidationError,
-} from "@sororail/sdk";
-import { useEffect, type ReactNode } from "react";
+} from '@sororail/sdk';
+import { useEffect, type ReactNode } from 'react';
 
-import { explorerTx } from "@/lib/network";
-import { recoveryFor } from "@/lib/recovery";
-import { reportError } from "@/lib/reportError";
+import { explorerTx } from '@/lib/network';
+import { recoveryFor } from '@/lib/recovery';
+import { reportError } from '@/lib/reportError';
 
 /**
  * Errors say what happened and what to do about it.
@@ -33,7 +33,7 @@ export function ErrorNotice({
   // Every failed load and action in the app is shown here, so this is the one
   // place that reports them (#433). Once per distinct error, not per render.
   useEffect(() => {
-    if (error) reportError(error, { source: "ErrorNotice" });
+    if (error) reportError(error, { source: 'ErrorNotice' });
   }, [error]);
 
   if (!error) return null;
@@ -46,22 +46,21 @@ export function ErrorNotice({
     error instanceof NetworkError ||
     error instanceof ValidationError ||
     error instanceof SigningError;
-  const message =
-    isSdkError ? error.message : "Something went wrong. Please try again.";
+  const message = isSdkError ? error.message : 'Something went wrong. Please try again.';
   const details =
     error instanceof ContractError
       ? `${error.contract} · ${error.variant} · code ${error.code}`
       : !isSdkError && error instanceof Error
         ? `${error.name}: ${error.message}`
-        : typeof error === "string"
+        : typeof error === 'string'
           ? error
           : null;
 
-  let heading = "That did not work";
-  if (error instanceof ValidationError) heading = "Check the details";
-  if (error instanceof NetworkError) heading = "Could not reach the network";
-  if (error instanceof SigningError) heading = "Check your wallet";
-  if (error instanceof NetworkMismatchError) heading = "Wrong network in Freighter";
+  let heading = 'That did not work';
+  if (error instanceof ValidationError) heading = 'Check the details';
+  if (error instanceof NetworkError) heading = 'Could not reach the network';
+  if (error instanceof SigningError) heading = 'Check your wallet';
+  if (error instanceof NetworkMismatchError) heading = 'Wrong network in Freighter';
 
   return (
     <div className="notice notice--error" role="alert" aria-live="assertive">
@@ -85,13 +84,7 @@ export function ErrorNotice({
   );
 }
 
-export function SuccessNotice({
-  children,
-  hash,
-}: {
-  children: ReactNode;
-  hash?: string;
-}) {
+export function SuccessNotice({ children, hash }: { children: ReactNode; hash?: string }) {
   // No link when the configured network has no explorer to point at.
   const href = hash ? explorerTx(hash) : null;
   return (
@@ -121,9 +114,7 @@ export function EmptyState({
   return (
     <div className="empty" role="status">
       <div className="empty__title">{title}</div>
-      <div className="small empty__description">
-        {children}
-      </div>
+      <div className="small empty__description">{children}</div>
       {action ? <div className="empty__action">{action}</div> : null}
     </div>
   );

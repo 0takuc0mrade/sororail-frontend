@@ -9,7 +9,7 @@
  * `StrKey.isValidContract` and `StrKey.isValidEd25519PublicKey` do.
  */
 
-const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const STRKEY_LENGTH = 56;
 const DECODED_LENGTH = 35;
 /** `C`: version byte 2 << 3, as in stellar-base's strkey table. */
@@ -53,8 +53,7 @@ function isValidStrKey(value: string, versionByte: number): boolean {
   if (!bytes || bytes[0] !== versionByte) return false;
   const checksum = crc16Xmodem(bytes.subarray(0, DECODED_LENGTH - 2));
   return (
-    bytes[DECODED_LENGTH - 2] === (checksum & 0xff) &&
-    bytes[DECODED_LENGTH - 1] === (checksum >> 8)
+    bytes[DECODED_LENGTH - 2] === (checksum & 0xff) && bytes[DECODED_LENGTH - 1] === checksum >> 8
   );
 }
 

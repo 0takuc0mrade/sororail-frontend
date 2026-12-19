@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 
-import { FRIENDBOT_URL } from "@/lib/network";
-import { fetchXlmBalance, isLowBalance } from "@/lib/xlm-balance";
+import { FRIENDBOT_URL } from '@/lib/network';
+import { fetchXlmBalance, isLowBalance } from '@/lib/xlm-balance';
 
 export function XlmBalance({
   address,
@@ -32,7 +32,9 @@ export function XlmBalance({
 
   return (
     <span className="row">
-      <span data-testid="xlm-balance">{balance.toLocaleString(undefined, { maximumFractionDigits: 2 })} XLM</span>
+      <span data-testid="xlm-balance">
+        {balance.toLocaleString(undefined, { maximumFractionDigits: 2 })} XLM
+      </span>
       {isLowBalance(balance) ? (
         <a
           className="notice notice--warn"

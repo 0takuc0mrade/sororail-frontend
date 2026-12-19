@@ -1,4 +1,4 @@
-import { TESTNET_DEFAULTS } from "../src/index.js";
+import { TESTNET_DEFAULTS } from '../src/index.js';
 
 /**
  * Reads an optional variable, falling back when it is unset. An empty or
@@ -18,18 +18,15 @@ export function optional(name: string, fallback: string): string {
 export function required(name: string, description?: string): string {
   const value = process.env[name]?.trim();
   if (!value) {
-    const what = description ? ` (${description})` : "";
+    const what = description ? ` (${description})` : '';
     console.error(
-      `Missing environment variable ${name}${what}. Set it before running this example.`,
+      `Missing environment variable ${name}${what}. Set it before running this example.`
     );
     process.exit(1);
   }
   return value;
 }
 
-export const RPC_URL = optional("RPC_URL", TESTNET_DEFAULTS.rpcUrl);
-export const NETWORK = optional(
-  "NETWORK_PASSPHRASE",
-  TESTNET_DEFAULTS.networkPassphrase,
-);
-export const TOKEN = optional("TOKEN_ID", TESTNET_DEFAULTS.nativeToken);
+export const RPC_URL = optional('RPC_URL', TESTNET_DEFAULTS.rpcUrl);
+export const NETWORK = optional('NETWORK_PASSPHRASE', TESTNET_DEFAULTS.networkPassphrase);
+export const TOKEN = optional('TOKEN_ID', TESTNET_DEFAULTS.nativeToken);

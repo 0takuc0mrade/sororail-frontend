@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { explorerTx } from "@/lib/network";
+import { explorerTx } from '@/lib/network';
 
 function TxLink({ hash }: { hash: string }) {
   const href = explorerTx(hash);
@@ -13,7 +13,7 @@ function TxLink({ hash }: { hash: string }) {
   );
 }
 
-export type ChunkState = "pending" | "signed" | "confirmed" | "failed";
+export type ChunkState = 'pending' | 'signed' | 'confirmed' | 'failed';
 
 export interface ChunkStatus {
   /** Recipients in this batch. */
@@ -26,10 +26,10 @@ export interface ChunkStatus {
 }
 
 const LABEL: Record<ChunkState, string> = {
-  pending: "Pending",
-  signed: "Signed, waiting for the network",
-  confirmed: "Confirmed",
-  failed: "Failed",
+  pending: 'Pending',
+  signed: 'Signed, waiting for the network',
+  confirmed: 'Confirmed',
+  failed: 'Failed',
 };
 
 /**
@@ -47,7 +47,7 @@ export function PayrollChunkProgress({
   onRetry: (index: number) => void;
 }) {
   if (chunks.length < 2) return null;
-  const done = chunks.filter((chunk) => chunk.state === "confirmed").length;
+  const done = chunks.filter((chunk) => chunk.state === 'confirmed').length;
   return (
     <section className="stack stack--tight" aria-label="Batch progress">
       <div className="label">
@@ -57,18 +57,21 @@ export function PayrollChunkProgress({
         {chunks.map((chunk, index) => (
           <li key={index} data-state={chunk.state} className="small">
             <span>
-              Batch {index + 1} of {chunks.length} ({chunk.count} recipient{chunk.count === 1 ? "" : "s"}):{" "}
+              Batch {index + 1} of {chunks.length} ({chunk.count} recipient
+              {chunk.count === 1 ? '' : 's'}):{' '}
             </span>
-            <strong className={chunk.state === "failed" ? "text-danger" : undefined}>{LABEL[chunk.state]}</strong>
+            <strong className={chunk.state === 'failed' ? 'text-danger' : undefined}>
+              {LABEL[chunk.state]}
+            </strong>
             {chunk.hash ? (
               <>
-                {" "}
+                {' '}
                 <TxLink hash={chunk.hash} />
               </>
             ) : null}
-            {chunk.state === "failed" ? (
+            {chunk.state === 'failed' ? (
               <>
-                {chunk.error ? <span className="muted"> {chunk.error}</span> : null}{" "}
+                {chunk.error ? <span className="muted"> {chunk.error}</span> : null}{' '}
                 <button type="button" disabled={busy} onClick={() => onRetry(index)}>
                   Retry batch {index + 1}
                 </button>

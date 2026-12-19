@@ -11,14 +11,12 @@
  * it is referenced by its literal name.
  */
 
-export const DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
-export const DEFAULT_TOKEN_ID =
-  "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
-export const DEFAULT_BATCH_PAYOUT_ID =
-  "CDKJ56S7K7QC4LG6SFF2OGDTG6N4QBCJOVRWHY7MKCWD5JPQ6MDAHRAM";
+export const DEFAULT_RPC_URL = 'https://soroban-testnet.stellar.org';
+export const DEFAULT_TOKEN_ID = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC';
+export const DEFAULT_BATCH_PAYOUT_ID = 'CDKJ56S7K7QC4LG6SFF2OGDTG6N4QBCJOVRWHY7MKCWD5JPQ6MDAHRAM';
 /** Below this many XLM, the low-balance warning appears (#400). */
 export const DEFAULT_LOW_XLM_THRESHOLD = 2;
-export const DEFAULT_HORIZON_URL = "https://horizon-testnet.stellar.org";
+export const DEFAULT_HORIZON_URL = 'https://horizon-testnet.stellar.org';
 
 export interface EnvSource {
   NEXT_PUBLIC_RPC_URL?: string;
@@ -55,22 +53,22 @@ function readValue(raw: string | undefined): string | undefined {
 function httpUrlProblem(value: string): string | null {
   try {
     const { protocol } = new URL(value);
-    return protocol === "http:" || protocol === "https:"
+    return protocol === 'http:' || protocol === 'https:'
       ? null
-      : "must be an http:// or https:// URL";
+      : 'must be an http:// or https:// URL';
   } catch {
-    return "must be an http:// or https:// URL";
+    return 'must be an http:// or https:// URL';
   }
 }
 
 function nonNegativeNumberProblem(value: string): string | null {
-  return NON_NEGATIVE_DECIMAL.test(value) ? null : "must be a non-negative number";
+  return NON_NEGATIVE_DECIMAL.test(value) ? null : 'must be a non-negative number';
 }
 
 function contractIdProblem(value: string): string | null {
   return CONTRACT_ID.test(value)
     ? null
-    : "must be a Stellar contract address (starts with C, 56 characters)";
+    : 'must be a Stellar contract address (starts with C, 56 characters)';
 }
 
 /**
@@ -83,7 +81,7 @@ export function parseEnv(source: EnvSource): AppEnv {
 
   const check = (
     name: keyof EnvSource,
-    validate: (value: string) => string | null,
+    validate: (value: string) => string | null
   ): string | undefined => {
     const value = readValue(source[name]);
     if (value === undefined) return undefined;
@@ -95,17 +93,15 @@ export function parseEnv(source: EnvSource): AppEnv {
     return value;
   };
 
-  const rpcUrl = check("NEXT_PUBLIC_RPC_URL", httpUrlProblem);
-  const tokenId = check("NEXT_PUBLIC_TOKEN_ID", contractIdProblem);
-  const batchPayoutId = check("NEXT_PUBLIC_BATCH_PAYOUT_ID", contractIdProblem);
-  const explorerUrl = check("NEXT_PUBLIC_EXPLORER_URL", httpUrlProblem);
-  const lowXlmThreshold = check("NEXT_PUBLIC_LOW_XLM_THRESHOLD", nonNegativeNumberProblem);
-  const horizonUrl = check("NEXT_PUBLIC_HORIZON_URL", httpUrlProblem);
+  const rpcUrl = check('NEXT_PUBLIC_RPC_URL', httpUrlProblem);
+  const tokenId = check('NEXT_PUBLIC_TOKEN_ID', contractIdProblem);
+  const batchPayoutId = check('NEXT_PUBLIC_BATCH_PAYOUT_ID', contractIdProblem);
+  const explorerUrl = check('NEXT_PUBLIC_EXPLORER_URL', httpUrlProblem);
+  const lowXlmThreshold = check('NEXT_PUBLIC_LOW_XLM_THRESHOLD', nonNegativeNumberProblem);
+  const horizonUrl = check('NEXT_PUBLIC_HORIZON_URL', httpUrlProblem);
 
   if (problems.length > 0) {
-    throw new Error(
-      ["Invalid environment configuration for apps/web:", ...problems].join("\n"),
-    );
+    throw new Error(['Invalid environment configuration for apps/web:', ...problems].join('\n'));
   }
 
   return {
@@ -113,7 +109,8 @@ export function parseEnv(source: EnvSource): AppEnv {
     tokenId: tokenId ?? DEFAULT_TOKEN_ID,
     batchPayoutId: batchPayoutId ?? DEFAULT_BATCH_PAYOUT_ID,
     explorerUrl: explorerUrl ?? null,
-    lowXlmThreshold: lowXlmThreshold === undefined ? DEFAULT_LOW_XLM_THRESHOLD : Number(lowXlmThreshold),
+    lowXlmThreshold:
+      lowXlmThreshold === undefined ? DEFAULT_LOW_XLM_THRESHOLD : Number(lowXlmThreshold),
     horizonUrl: horizonUrl ?? DEFAULT_HORIZON_URL,
   };
 }

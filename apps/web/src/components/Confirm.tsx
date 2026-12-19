@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { describeNetworkFee, type NetworkFeeState } from "@/lib/network-fee";
+import { describeNetworkFee, type NetworkFeeState } from '@/lib/network-fee';
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -62,12 +62,10 @@ export function Confirm({
   useEffect(() => {
     setMounted(true);
     const previousActiveElement =
-      typeof document !== "undefined"
-        ? (document.activeElement as HTMLElement | null)
-        : null;
+      typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
 
     return () => {
-      if (previousActiveElement && typeof previousActiveElement.focus === "function") {
+      if (previousActiveElement && typeof previousActiveElement.focus === 'function') {
         previousActiveElement.focus();
       }
     };
@@ -90,15 +88,15 @@ export function Confirm({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key === 'Escape') {
         if (!busy) onCancel();
         return;
       }
 
-      if (event.key === "Tab") {
+      if (event.key === 'Tab') {
         if (!modalRef.current) return;
         const focusable = Array.from(
-          modalRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+          modalRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
         );
         if (focusable.length === 0) {
           event.preventDefault();
@@ -128,8 +126,8 @@ export function Confirm({
       }
     }
 
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [busy, onCancel]);
 
   if (!mounted) return null;
@@ -170,8 +168,7 @@ export function Confirm({
         </div>
 
         <p className="small muted m-0">
-          Your wallet will ask you to sign after you confirm. Nothing is sent
-          until you do.
+          Your wallet will ask you to sign after you confirm. Nothing is sent until you do.
         </p>
 
         {error ? <div className="notice notice--error">{error}</div> : null}
@@ -182,11 +179,11 @@ export function Confirm({
           </button>
           <button
             type="button"
-            className={danger ? "button--danger" : "button--primary"}
+            className={danger ? 'button--danger' : 'button--primary'}
             onClick={onConfirm}
             disabled={busy || disabled}
           >
-            {busy ? "Waiting for wallet…" : confirmLabel}
+            {busy ? 'Waiting for wallet…' : confirmLabel}
           </button>
         </div>
       </div>

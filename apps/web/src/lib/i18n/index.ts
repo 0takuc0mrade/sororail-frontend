@@ -1,4 +1,4 @@
-import { en, type MessageKey } from "./en";
+import { en, type MessageKey } from './en';
 
 /**
  * A deliberately small i18n layer (#409): a typed dictionary per locale and a
@@ -12,15 +12,15 @@ const dictionaries = { en } as const;
 export type Locale = keyof typeof dictionaries;
 export type { MessageKey };
 
-export const DEFAULT_UI_LOCALE: Locale = "en";
+export const DEFAULT_UI_LOCALE: Locale = 'en';
 
 export function t(
   key: MessageKey,
   params: Record<string, string | number> = {},
-  locale: Locale = DEFAULT_UI_LOCALE,
+  locale: Locale = DEFAULT_UI_LOCALE
 ): string {
   const template: string = dictionaries[locale][key] ?? en[key];
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in params ? String(params[name]) : match,
+    name in params ? String(params[name]) : match
   );
 }

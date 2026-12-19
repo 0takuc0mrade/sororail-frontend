@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, act } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useWallet, WalletProvider } from "../src/lib/wallet";
+import { cleanup, render, act } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useWallet, WalletProvider } from '../src/lib/wallet';
 
 // ---------------------------------------------------------------------------
 // Mock @sororail/sdk so FreighterSigner.connect() is controllable in tests.
@@ -9,7 +9,7 @@ import { useWallet, WalletProvider } from "../src/lib/wallet";
 // resolves to this fake without touching the real Freighter extension.
 // ---------------------------------------------------------------------------
 
-const PUBLIC_KEY = "GABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUVWX";
+const PUBLIC_KEY = 'GABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUVWX';
 
 const mockSigner = {
   publicKey: PUBLIC_KEY,
@@ -19,7 +19,7 @@ const mockSigner = {
 
 const mockFreighterConnect = vi.fn();
 
-vi.mock("@sororail/sdk", () => ({
+vi.mock('@sororail/sdk', () => ({
   FreighterSigner: { connect: mockFreighterConnect },
   SigningError: class SigningError extends Error {},
   NetworkMismatchError: class NetworkMismatchError extends Error {},
@@ -31,11 +31,10 @@ vi.mock("@sororail/sdk", () => ({
 
 /** Stub localStorage so the wallet starts in a disconnected state (skips auto-restore). */
 function stubDisconnectedStorage() {
-  vi.stubGlobal("window", {
+  vi.stubGlobal('window', {
     ...window,
     localStorage: {
-      getItem: (key: string) =>
-        key === "sororail:wallet-disconnected" ? "1" : null,
+      getItem: (key: string) => (key === 'sororail:wallet-disconnected' ? '1' : null),
       setItem: vi.fn(),
       removeItem: vi.fn(),
     },
@@ -58,7 +57,7 @@ function renderWallet() {
   render(
     <WalletProvider>
       <Consumer />
-    </WalletProvider>,
+    </WalletProvider>
   );
 
   return () => captured!;
@@ -68,7 +67,7 @@ function renderWallet() {
 // Tests
 // ---------------------------------------------------------------------------
 
-describe("WalletProvider connect and disconnect flows (#279)", () => {
+describe('WalletProvider connect and disconnect flows (#279)', () => {
   beforeEach(() => {
     mockFreighterConnect.mockResolvedValue(mockSigner);
     stubDisconnectedStorage();
@@ -80,14 +79,14 @@ describe("WalletProvider connect and disconnect flows (#279)", () => {
     vi.clearAllMocks();
   });
 
-  it("starts with no address and no error", () => {
+  it('starts with no address and no error', () => {
     const getState = renderWallet();
     expect(getState().address).toBeNull();
     expect(getState().error).toBeNull();
     expect(getState().connecting).toBe(false);
   });
 
-  it("sets address and clears connecting after a successful connect()", async () => {
+  it('sets address and clears connecting after a successful connect()', async () => {
     const getState = renderWallet();
 
     await act(async () => {
@@ -100,8 +99,8 @@ describe("WalletProvider connect and disconnect flows (#279)", () => {
     expect(getState().error).toBeNull();
   });
 
-  it("sets error and clears connecting when FreighterSigner.connect() rejects", async () => {
-    mockFreighterConnect.mockRejectedValueOnce(new Error("User rejected"));
+  it('sets error and clears connecting when FreighterSigner.connect() rejects', async () => {
+    mockFreighterConnect.mockRejectedValueOnce(new Error('User rejected'));
     const getState = renderWallet();
 
     await act(async () => {
@@ -111,10 +110,10 @@ describe("WalletProvider connect and disconnect flows (#279)", () => {
     expect(getState().address).toBeNull();
     expect(getState().connecting).toBe(false);
     expect(getState().error).toBeInstanceOf(Error);
-    expect(getState().error?.message).toContain("wallet");
+    expect(getState().error?.message).toContain('wallet');
   });
 
-  it("clears address after disconnect()", async () => {
+  it('clears address after disconnect()', async () => {
     const getState = renderWallet();
 
     await act(async () => {

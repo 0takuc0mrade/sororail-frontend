@@ -7,7 +7,7 @@
  * asks an RPC server for the status of hashes that are still pending.
  */
 
-export type SessionTxStatus = "pending" | "confirmed" | "failed";
+export type SessionTxStatus = 'pending' | 'confirmed' | 'failed';
 
 export interface SessionTx {
   id: string;
@@ -25,22 +25,22 @@ export interface TxStatusSource {
   getTransaction(hash: string): Promise<{ status: string }>;
 }
 
-const STORAGE_KEY = "sororail.sessionActivity";
+const STORAGE_KEY = 'sororail.sessionActivity';
 const MAX_ENTRIES = 50;
-const STATUSES: readonly SessionTxStatus[] = ["pending", "confirmed", "failed"];
+const STATUSES: readonly SessionTxStatus[] = ['pending', 'confirmed', 'failed'];
 
 type Listener = () => void;
 
 function isEntry(value: unknown): value is SessionTx {
-  if (typeof value !== "object" || value === null) return false;
+  if (typeof value !== 'object' || value === null) return false;
   const entry = value as Record<string, unknown>;
   return (
-    typeof entry["id"] === "string" &&
-    typeof entry["label"] === "string" &&
-    (entry["hash"] === null || typeof entry["hash"] === "string") &&
-    typeof entry["status"] === "string" &&
-    STATUSES.includes(entry["status"] as SessionTxStatus) &&
-    typeof entry["submittedAt"] === "number"
+    typeof entry['id'] === 'string' &&
+    typeof entry['label'] === 'string' &&
+    (entry['hash'] === null || typeof entry['hash'] === 'string') &&
+    typeof entry['status'] === 'string' &&
+    STATUSES.includes(entry['status'] as SessionTxStatus) &&
+    typeof entry['submittedAt'] === 'number'
   );
 }
 
@@ -77,7 +77,7 @@ export class SessionActivityStore {
     };
   };
 
-  add(label: string, status: SessionTxStatus = "pending"): string {
+  add(label: string, status: SessionTxStatus = 'pending'): string {
     this.#seq += 1;
     const id = `${Date.now().toString(36)}-${this.#seq.toString(36)}`;
     const entry: SessionTx = { id, label, hash: null, status, submittedAt: Date.now() };
@@ -93,15 +93,15 @@ export class SessionActivityStore {
   /** Checks every pending transaction that has a hash. Failures leave the entry pending. */
   async refreshPending(source: TxStatusSource): Promise<void> {
     for (const entry of this.#entries) {
-      if (entry.status !== "pending" || entry.hash === null) continue;
+      if (entry.status !== 'pending' || entry.hash === null) continue;
       let response: { status: string };
       try {
         response = await source.getTransaction(entry.hash);
       } catch {
         continue;
       }
-      if (response.status === "SUCCESS") this.update(entry.id, { status: "confirmed" });
-      else if (response.status === "FAILED") this.update(entry.id, { status: "failed" });
+      if (response.status === 'SUCCESS') this.update(entry.id, { status: 'confirmed' });
+      else if (response.status === 'FAILED') this.update(entry.id, { status: 'failed' });
     }
   }
 
@@ -118,7 +118,7 @@ export class SessionActivityStore {
 
 function browserSessionStorage(): Storage | null {
   try {
-    return typeof window === "undefined" ? null : window.sessionStorage;
+    return typeof window === 'undefined' ? null : window.sessionStorage;
   } catch {
     return null;
   }
@@ -136,15 +136,15 @@ export const sessionActivity = new SessionActivityStore(browserSessionStorage())
 export async function trackSubmit<T extends { hash: string }>(
   label: string,
   send: () => Promise<T>,
-  store: SessionActivityStore = sessionActivity,
+  store: SessionActivityStore = sessionActivity
 ): Promise<T> {
   const id = store.add(label);
   try {
     const sent = await send();
-    store.update(id, { hash: sent.hash, status: "confirmed" });
+    store.update(id, { hash: sent.hash, status: 'confirmed' });
     return sent;
   } catch (error) {
-    store.update(id, { status: "failed" });
+    store.update(id, { status: 'failed' });
     throw error;
   }
 }

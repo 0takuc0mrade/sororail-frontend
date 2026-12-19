@@ -1,21 +1,21 @@
-"use client";
+'use client';
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 
-import { NetworkBadge } from "@/components/NetworkBadge";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { XlmBalance } from "@/components/XlmBalance";
-import { shortAddress } from "@/lib/network";
-import { useWallet } from "@/lib/wallet";
+import { NetworkBadge } from '@/components/NetworkBadge';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { XlmBalance } from '@/components/XlmBalance';
+import { shortAddress } from '@/lib/network';
+import { useWallet } from '@/lib/wallet';
 
 const links = [
-  { href: "/", label: "Overview" },
-  { href: "/payroll", label: "Payroll" },
-  { href: "/streams", label: "Streams" },
-  { href: "/vesting", label: "Vesting" },
-  { href: "/escrow", label: "Escrow" },
+  { href: '/', label: 'Overview' },
+  { href: '/payroll', label: 'Payroll' },
+  { href: '/streams', label: 'Streams' },
+  { href: '/vesting', label: 'Vesting' },
+  { href: '/escrow', label: 'Escrow' },
 ];
 
 export function Nav() {
@@ -33,13 +33,13 @@ export function Nav() {
   useEffect(() => {
     if (!menuOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === 'Escape') {
         setMenuOpen(false);
         toggleRef.current?.focus();
       }
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
   }, [menuOpen]);
 
   return (
@@ -58,21 +58,20 @@ export function Nav() {
         >
           Menu
         </button>
-        <div id="nav-menu" className={`nav__menu${menuOpen ? " nav__menu--open" : ""}`}>
-        {links.map((link) => {
-          const active =
-            link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
-          return (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`nav__link${active ? " nav__link--active" : ""}`}
-              aria-current={active ? "page" : undefined}
-            >
-              {link.label}
-            </Link>
-          );
-        })}
+        <div id="nav-menu" className={`nav__menu${menuOpen ? ' nav__menu--open' : ''}`}>
+          {links.map((link) => {
+            const active = link.href === '/' ? pathname === '/' : pathname.startsWith(link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`nav__link${active ? ' nav__link--active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </div>
 
         <div className="nav__spacer" />
@@ -97,7 +96,7 @@ export function Nav() {
             onClick={() => void connect()}
             disabled={connecting}
           >
-            {connecting ? "Connecting…" : "Connect wallet"}
+            {connecting ? 'Connecting…' : 'Connect wallet'}
           </button>
         )}
       </div>
@@ -115,11 +114,11 @@ export function Nav() {
           <div className="notice notice--warn" role="alert">
             <div className="notice__title">Freighter account changed</div>
             <div className="notice__detail">
-              Freighter switched from{" "}
+              Freighter switched from{' '}
               <span className="addr" title={accountSwitch.previous}>
                 {shortAddress(accountSwitch.previous, 6)}
-              </span>{" "}
-              to{" "}
+              </span>{' '}
+              to{' '}
               <span className="addr" title={accountSwitch.current}>
                 {shortAddress(accountSwitch.current, 6)}
               </span>
@@ -145,8 +144,8 @@ export function Nav() {
             <div className="notice__title">Wrong network in Freighter</div>
             <div>{networkError}</div>
             <div className="notice__detail">
-              Open Freighter, choose the network menu at the top, and select
-              Testnet. This page updates on its own once it matches.
+              Open Freighter, choose the network menu at the top, and select Testnet. This page
+              updates on its own once it matches.
             </div>
           </div>
         </div>

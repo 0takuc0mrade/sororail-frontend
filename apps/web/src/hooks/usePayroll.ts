@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   BatchPayoutClient,
@@ -6,12 +6,12 @@ import {
   type Payment,
   type Receipt,
   type Signer,
-} from "@sororail/sdk";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+} from '@sororail/sdk';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { ChunkStatus } from "@/components/PayrollChunkProgress";
-import { BATCH_PAYOUT_CONTRACT, NATIVE_TOKEN } from "@/lib/network";
-import { useRpc } from "@/lib/rpc-provider";
+import type { ChunkStatus } from '@/components/PayrollChunkProgress';
+import { BATCH_PAYOUT_CONTRACT, NATIVE_TOKEN } from '@/lib/network';
+import { useRpc } from '@/lib/rpc-provider';
 import {
   buildPayrollTemplate,
   mergeDuplicateRows,
@@ -19,14 +19,14 @@ import {
   removeCsvLines,
   splitPayrollPayments,
   type MergedAddress,
-} from "@/lib/payroll";
-import { usePayrollDraft } from "@/lib/payrollDraft";
-import type { AddressBookEntry } from "@/lib/addressBook";
-import { estimatePayrollFee, type PayrollFeeEstimate } from "@/lib/payroll-fee";
-import { fetchTokenBalance, fetchTokenMetadata } from "@/lib/token";
-import { useWallet } from "@/lib/wallet";
-import { looksLikeContractId } from "@/lib/positions";
-import { useTokenMetadata } from "@/hooks/useTokenMetadata";
+} from '@/lib/payroll';
+import { usePayrollDraft } from '@/lib/payrollDraft';
+import type { AddressBookEntry } from '@/lib/addressBook';
+import { estimatePayrollFee, type PayrollFeeEstimate } from '@/lib/payroll-fee';
+import { fetchTokenBalance, fetchTokenMetadata } from '@/lib/token';
+import { useWallet } from '@/lib/wallet';
+import { looksLikeContractId } from '@/lib/positions';
+import { useTokenMetadata } from '@/hooks/useTokenMetadata';
 
 export const MAX_VISIBLE_VALID_ROWS = 200;
 
@@ -39,17 +39,12 @@ export const MAX_VISIBLE_VALID_ROWS = 200;
 export function usePayroll() {
   const { address, signer, connect } = useWallet();
   const { clientOptions } = useRpc();
-  const [csv, setCsv] = useState("");
-  const [tokenMode, setTokenMode] = useState<"native" | "custom">("native");
-  const [customToken, setCustomToken] = useState("");
-  const selectedToken =
-    tokenMode === "native"
-      ? NATIVE_TOKEN
-      : customToken.trim();
+  const [csv, setCsv] = useState('');
+  const [tokenMode, setTokenMode] = useState<'native' | 'custom'>('native');
+  const [customToken, setCustomToken] = useState('');
+  const selectedToken = tokenMode === 'native' ? NATIVE_TOKEN : customToken.trim();
   const customTokenMetadata = useTokenMetadata(
-    tokenMode === "custom" && looksLikeContractId(selectedToken)
-      ? selectedToken
-      : undefined,
+    tokenMode === 'custom' && looksLikeContractId(selectedToken) ? selectedToken : undefined
   );
   const [cap, setCap] = useState<number | null>(null);
   const [capError, setCapError] = useState<unknown>(null);
@@ -84,19 +79,21 @@ export function usePayroll() {
   // Per-batch status of the current run, and the run's fixed inputs so a failed
   // batch can be retried against the same batches and source rows (#422).
   const [chunks, setChunks] = useState<ChunkStatus[]>([]);
-  const run = useRef<{ batches: Payment[][]; sourceCsv: string; validLines: number[] } | null>(null);
+  const run = useRef<{ batches: Payment[][]; sourceCsv: string; validLines: number[] } | null>(
+    null
+  );
   const draft = usePayrollDraft(csv);
 
   const loadCsvFile = useCallback((file: File) => {
     setFileError(null);
-    if (!/\.csv$/i.test(file.name) && file.type && file.type !== "text/csv") {
-      setFileError("Only .csv files are supported.");
+    if (!/\.csv$/i.test(file.name) && file.type && file.type !== 'text/csv') {
+      setFileError('Only .csv files are supported.');
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       previewSeq.current += 1;
-      setCsv(typeof reader.result === "string" ? reader.result : "");
+      setCsv(typeof reader.result === 'string' ? reader.result : '');
       setReceipt(null);
       setPreviewError(null);
       setResults([]);
@@ -104,17 +101,15 @@ export function usePayroll() {
       run.current = null;
       setChunks([]);
     };
-    reader.onerror = () => setFileError("Could not read that file.");
+    reader.onerror = () => setFileError('Could not read that file.');
     reader.readAsText(file);
   }, []);
 
   const downloadTemplate = useCallback(() => {
-    const url = URL.createObjectURL(
-      new Blob([buildPayrollTemplate()], { type: "text/csv" }),
-    );
-    const anchor = document.createElement("a");
+    const url = URL.createObjectURL(new Blob([buildPayrollTemplate()], { type: 'text/csv' }));
+    const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = "payroll-template.csv";
+    anchor.download = 'payroll-template.csv';
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -137,7 +132,7 @@ export function usePayroll() {
 
   const client = useMemo(
     () => new BatchPayoutClient(clientOptions(BATCH_PAYOUT_CONTRACT, address)),
-    [clientOptions, address],
+    [clientOptions, address]
   );
 
   // Read the cap rather than hardcoding: it is derived from network resource
@@ -155,7 +150,7 @@ export function usePayroll() {
       .maxRecipients()
       .then((value) => {
         if (!Number.isInteger(value) || value < 1) {
-          throw new Error("The contract returned an invalid recipient limit.");
+          throw new Error('The contract returned an invalid recipient limit.');
         }
         if (cancelled) return;
         setCap(value);
@@ -174,9 +169,13 @@ export function usePayroll() {
 
   // Read the token's decimals rather than assuming 7 (the decimals trap).
   useEffect(() => {
-    if (!address || (tokenMode === "custom" && !looksLikeContractId(selectedToken))) {
+    if (!address || (tokenMode === 'custom' && !looksLikeContractId(selectedToken))) {
       setDecimals(null);
-      setDecimalsError(tokenMode === "custom" && selectedToken ? new Error("Enter a valid token contract address.") : null);
+      setDecimalsError(
+        tokenMode === 'custom' && selectedToken
+          ? new Error('Enter a valid token contract address.')
+          : null
+      );
       return;
     }
     let cancelled = false;
@@ -196,9 +195,13 @@ export function usePayroll() {
 
   // Re-read after every batch settles, so the next run sees what is left.
   useEffect(() => {
-    if (!address || (tokenMode === "custom" && !looksLikeContractId(selectedToken))) {
+    if (!address || (tokenMode === 'custom' && !looksLikeContractId(selectedToken))) {
       setBalance(null);
-      setBalanceError(tokenMode === "custom" && selectedToken ? new Error("Enter a valid token contract address.") : null);
+      setBalanceError(
+        tokenMode === 'custom' && selectedToken
+          ? new Error('Enter a valid token contract address.')
+          : null
+      );
       return;
     }
     let cancelled = false;
@@ -222,10 +225,7 @@ export function usePayroll() {
   // receipt, the confirm dialog) recompute nothing. `valid` in particular must
   // keep a stable identity, or `payments`, `duplicates` and `batches` would
   // all be rebuilt on every render regardless of their own memoisation.
-  const parsed = useMemo(
-    () => parseCsv(csv, decimals ?? undefined),
-    [csv, decimals],
-  );
+  const parsed = useMemo(() => parseCsv(csv, decimals ?? undefined), [csv, decimals]);
   const invalid = useMemo(() => parsed.filter((line) => line.error), [parsed]);
   const valid = useMemo(() => parsed.filter((line) => !line.error), [parsed]);
 
@@ -236,21 +236,19 @@ export function usePayroll() {
   const hiddenValidCount = Math.max(0, valid.length - MAX_VISIBLE_VALID_ROWS);
   const visible = useMemo(() => {
     const visibleValidLines = new Set(
-      valid.slice(0, MAX_VISIBLE_VALID_ROWS).map((line) => line.line),
+      valid.slice(0, MAX_VISIBLE_VALID_ROWS).map((line) => line.line)
     );
-    return parsed.filter(
-      (line) => line.error || visibleValidLines.has(line.line),
-    );
+    return parsed.filter((line) => line.error || visibleValidLines.has(line.line));
   }, [parsed, valid]);
 
   const payments = useMemo<Payment[]>(
     () => valid.map((line) => ({ to: line.to, amount: line.stroops! })),
-    [valid],
+    [valid]
   );
 
   const total = useMemo(
     () => payments.reduce((sum, payment) => sum + payment.amount, 0n),
-    [payments],
+    [payments]
   );
 
   // Duplicates are legitimate on chain -- two invoices for one contractor --
@@ -273,17 +271,12 @@ export function usePayroll() {
   // What the funder is short by for the whole run; zero when it is covered or unknown.
   const shortfall = balance !== null && total > balance ? total - balance : 0n;
 
-  const batches = useMemo(
-    () => splitPayrollPayments(payments, cap),
-    [payments, cap],
-  );
+  const batches = useMemo(() => splitPayrollPayments(payments, cap), [payments, cap]);
 
   const preview = useCallback(async () => {
     if (!batches) {
       setPreviewError(
-        new Error(
-          "Cannot preview payouts until the contract recipient limit is verified.",
-        ),
+        new Error('Cannot preview payouts until the contract recipient limit is verified.')
       );
       return;
     }
@@ -303,12 +296,19 @@ export function usePayroll() {
             const key = JSON.stringify({
               funder: address,
               token: selectedToken,
-              recipients: chunk.map((payment) => ({ to: payment.to, amount: payment.amount.toString() })),
+              recipients: chunk.map((payment) => ({
+                to: payment.to,
+                amount: payment.amount.toString(),
+              })),
             });
             const cached = estimateCache.current.get(key);
             if (cached) return cached;
             const pending = (async () => {
-              const call = await client.execute({ funder: address, token: selectedToken, recipients: chunk });
+              const call = await client.execute({
+                funder: address,
+                token: selectedToken,
+                recipients: chunk,
+              });
               return (await call.simulateWithResources()).resources.resourceFee;
             })();
             estimateCache.current.set(key, pending);
@@ -334,36 +334,38 @@ export function usePayroll() {
 
   async function send() {
     if (!signer || !address) {
-      setSendError(
-        new SigningError("Wallet disconnected. Reconnect to continue."),
-      );
+      setSendError(new SigningError('Wallet disconnected. Reconnect to continue.'));
       return;
     }
     if (!batches) {
       setSendError(
-        new Error(
-          "Cannot send payouts until the contract recipient limit is verified.",
-        ),
+        new Error('Cannot send payouts until the contract recipient limit is verified.')
       );
       return;
     }
     // Block before any batch is signed: a run that exceeds the balance settles
     // some batches and then fails, leaving the rest unpaid (#606).
     if (balance === null) {
-      setSendError(new Error("Cannot send payouts until your token balance is read."));
+      setSendError(new Error('Cannot send payouts until your token balance is read.'));
       return;
     }
     if (total > balance) {
-      setSendError(new Error("Your token balance does not cover this payout. Reduce the amounts or top up the account first."));
+      setSendError(
+        new Error(
+          'Your token balance does not cover this payout. Reduce the amounts or top up the account first.'
+        )
+      );
       return;
     }
     run.current = { batches, sourceCsv: csv, validLines: valid.map((line) => line.line) };
-    setChunks(batches.map((chunk) => ({ count: chunk.length, state: "pending" })));
+    setChunks(batches.map((chunk) => ({ count: chunk.length, state: 'pending' })));
     await runFrom(0);
   }
 
   function setChunk(index: number, patch: Partial<ChunkStatus>) {
-    setChunks((current) => current.map((chunk, i) => (i === index ? { ...chunk, ...patch } : chunk)));
+    setChunks((current) =>
+      current.map((chunk, i) => (i === index ? { ...chunk, ...patch } : chunk))
+    );
   }
 
   /** Sends batches from `start` on; a retry of a failed batch resumes here (#422). */
@@ -371,9 +373,7 @@ export function usePayroll() {
     const current = run.current;
     if (!current) return;
     if (!signer || !address) {
-      setSendError(
-        new SigningError("Wallet disconnected. Reconnect to continue."),
-      );
+      setSendError(new SigningError('Wallet disconnected. Reconnect to continue.'));
       return;
     }
     setBusy(true);
@@ -383,13 +383,13 @@ export function usePayroll() {
       for (; index < current.batches.length; index++) {
         const i = index;
         const chunk = current.batches[i]!;
-        setChunk(i, { state: "pending", error: undefined });
+        setChunk(i, { state: 'pending', error: undefined });
         // Reports the moment the wallet has signed, before submission and confirmation.
         const tracked: Signer = {
           publicKey: signer.publicKey,
           signTransaction: async (xdr, options) => {
             const signed = await signer.signTransaction(xdr, options);
-            setChunk(i, { state: "signed" });
+            setChunk(i, { state: 'signed' });
             return signed;
           },
         };
@@ -399,25 +399,22 @@ export function usePayroll() {
           recipients: chunk,
         });
         const result = await call.signAndSend(tracked);
-        setChunk(i, { state: "confirmed", hash: result.hash });
+        setChunk(i, { state: 'confirmed', hash: result.hash });
         const paidCount = current.batches
           .slice(0, i + 1)
           .reduce((count, batch) => count + batch.length, 0);
-        setResults((existing) => [
-          ...existing,
-          { hash: result.hash, count: result.result.count },
-        ]);
+        setResults((existing) => [...existing, { hash: result.hash, count: result.result.count }]);
         setCsv(removeCsvLines(current.sourceCsv, current.validLines.slice(0, paidCount)));
         setReceipt(null);
       }
       setConfirming(false);
-      setCsv("");
+      setCsv('');
       setReceipt(null);
       run.current = null;
       draft.clear();
     } catch (error) {
       setChunk(index, {
-        state: "failed",
+        state: 'failed',
         error: error instanceof Error ? error.message : undefined,
       });
       setSendError(error);
@@ -439,7 +436,7 @@ export function usePayroll() {
 
   /** Puts a saved draft back in the editor (#421). */
   function restoreDraft() {
-    editCsv(draft.savedDraft ?? "");
+    editCsv(draft.savedDraft ?? '');
     draft.dismiss();
   }
 

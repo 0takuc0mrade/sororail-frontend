@@ -5,7 +5,7 @@ inputs:
   node-version:
     description: Node.js version to install. Leave empty to read the version from .nvmrc.
     required: false
-    default: ""
+    default: ''
 
 runs:
   using: composite

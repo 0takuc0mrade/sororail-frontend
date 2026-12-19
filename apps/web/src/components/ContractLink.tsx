@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
-import { CopyButton } from "@/components/CopyButton";
-import { explorerContract } from "@/lib/network";
+import { CopyButton } from '@/components/CopyButton';
+import { explorerContract } from '@/lib/network';
 
 /**
  * A contract address that links to the block explorer when the configured

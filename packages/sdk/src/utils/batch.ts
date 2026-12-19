@@ -27,7 +27,7 @@ export async function batchRead<T>(calls: Array<() => Promise<T>>): Promise<T[]>
  * can render partial success without losing track of which call failed.
  */
 export async function batchReadSafe<T>(
-  calls: Array<() => Promise<T>>,
+  calls: Array<() => Promise<T>>
 ): Promise<PromiseSettledResult<T>[]> {
   return Promise.allSettled(calls.map(async (call) => call()));
 }

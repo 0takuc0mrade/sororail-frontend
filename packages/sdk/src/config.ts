@@ -1,12 +1,11 @@
-import { Networks } from "@stellar/stellar-sdk";
-import { ValidationError } from "./errors/index.js";
+import { Networks } from '@stellar/stellar-sdk';
+import { ValidationError } from './errors/index.js';
 
 /** Shared defaults for the testnet-only examples and reference app. */
 export const TESTNET_DEFAULTS = {
-  rpcUrl: "https://soroban-testnet.stellar.org",
+  rpcUrl: 'https://soroban-testnet.stellar.org',
   networkPassphrase: Networks.TESTNET,
-  nativeToken:
-    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  nativeToken: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
 } as const;
 
 /**
@@ -20,28 +19,21 @@ export function validateTestnetDefaults(defaults: {
   networkPassphrase: unknown;
   nativeToken?: unknown;
 }): void {
-  if (typeof defaults.rpcUrl !== "string" || defaults.rpcUrl.trim() === "") {
-    throw new ValidationError("TESTNET_DEFAULTS.rpcUrl must be a non-empty string");
+  if (typeof defaults.rpcUrl !== 'string' || defaults.rpcUrl.trim() === '') {
+    throw new ValidationError('TESTNET_DEFAULTS.rpcUrl must be a non-empty string');
   }
   try {
     new URL(defaults.rpcUrl);
   } catch (cause) {
-    throw new ValidationError(
-      `TESTNET_DEFAULTS.rpcUrl is not a valid URL: ${defaults.rpcUrl}`,
-      { cause },
-    );
+    throw new ValidationError(`TESTNET_DEFAULTS.rpcUrl is not a valid URL: ${defaults.rpcUrl}`, {
+      cause,
+    });
   }
 
-  if (
-    typeof defaults.networkPassphrase !== "string" ||
-    defaults.networkPassphrase.trim() === ""
-  ) {
-    throw new ValidationError(
-      "TESTNET_DEFAULTS.networkPassphrase must be a non-empty string",
-    );
+  if (typeof defaults.networkPassphrase !== 'string' || defaults.networkPassphrase.trim() === '') {
+    throw new ValidationError('TESTNET_DEFAULTS.networkPassphrase must be a non-empty string');
   }
 }
 
 // Validate TESTNET_DEFAULTS at module load/import time
 validateTestnetDefaults(TESTNET_DEFAULTS);
-

@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useEffect } from "react";
+import { useEffect } from 'react';
 
-import { reportError } from "@/lib/reportError";
+import { reportError } from '@/lib/reportError';
 
 /**
  * Route error boundary: an uncaught render error in any page lands here
@@ -16,7 +16,7 @@ export default function RouteError({
   reset: () => void;
 }) {
   useEffect(() => {
-    reportError(error, { source: "error-boundary", digest: error.digest });
+    reportError(error, { source: 'error-boundary', digest: error.digest });
   }, [error]);
 
   return (

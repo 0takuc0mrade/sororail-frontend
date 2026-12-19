@@ -5,6 +5,6 @@ services:
   quickstart:
     # Pin a tag rather than `latest` once a known-good version is chosen.
     image: stellar/quickstart:latest
-    command: ["--local", "--enable", "rpc"]
+    command: ['--local', '--enable', 'rpc']
     ports:
-      - "8000:8000"
+      - '8000:8000'

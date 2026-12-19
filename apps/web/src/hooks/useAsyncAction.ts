@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface AsyncActionState<R> {
   busy: boolean;
@@ -18,9 +18,7 @@ const IDLE = { busy: false, error: null, result: undefined } as const;
  * nothing is set after the component unmounts mid-flight. `reset` clears the
  * error and result, for when a dialog is dismissed.
  */
-export function useAsyncAction<Args extends unknown[], R>(
-  action: (...args: Args) => Promise<R>,
-) {
+export function useAsyncAction<Args extends unknown[], R>(action: (...args: Args) => Promise<R>) {
   const [state, setState] = useState<AsyncActionState<R>>(IDLE);
   const actionRef = useRef(action);
   const mountedRef = useRef(true);

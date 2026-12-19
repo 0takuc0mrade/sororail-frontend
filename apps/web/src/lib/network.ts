@@ -5,10 +5,10 @@
  * switcher in the UI: the passphrase is fixed at build time from configuration,
  * never chosen by the user at runtime (see SECURITY.md).
  */
-import { parseEnv } from "./env";
+import { parseEnv } from './env';
 
 /** The passphrase `Networks.TESTNET` uses. The fallback when nothing is configured. */
-export const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
+export const TESTNET_PASSPHRASE = 'Test SDF Network ; September 2015';
 
 /**
  * The network passphrase the app signs for and checks the RPC against (#611).
@@ -18,15 +18,15 @@ export const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
  * `.env.example` for the variable.
  */
 export const NETWORK_PASSPHRASE =
-  process.env["NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE"]?.trim() || TESTNET_PASSPHRASE;
+  process.env['NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE']?.trim() || TESTNET_PASSPHRASE;
 
 const env = parseEnv({
-  NEXT_PUBLIC_RPC_URL: process.env["NEXT_PUBLIC_RPC_URL"],
-  NEXT_PUBLIC_TOKEN_ID: process.env["NEXT_PUBLIC_TOKEN_ID"],
-  NEXT_PUBLIC_BATCH_PAYOUT_ID: process.env["NEXT_PUBLIC_BATCH_PAYOUT_ID"],
-  NEXT_PUBLIC_EXPLORER_URL: process.env["NEXT_PUBLIC_EXPLORER_URL"],
-  NEXT_PUBLIC_LOW_XLM_THRESHOLD: process.env["NEXT_PUBLIC_LOW_XLM_THRESHOLD"],
-  NEXT_PUBLIC_HORIZON_URL: process.env["NEXT_PUBLIC_HORIZON_URL"],
+  NEXT_PUBLIC_RPC_URL: process.env['NEXT_PUBLIC_RPC_URL'],
+  NEXT_PUBLIC_TOKEN_ID: process.env['NEXT_PUBLIC_TOKEN_ID'],
+  NEXT_PUBLIC_BATCH_PAYOUT_ID: process.env['NEXT_PUBLIC_BATCH_PAYOUT_ID'],
+  NEXT_PUBLIC_EXPLORER_URL: process.env['NEXT_PUBLIC_EXPLORER_URL'],
+  NEXT_PUBLIC_LOW_XLM_THRESHOLD: process.env['NEXT_PUBLIC_LOW_XLM_THRESHOLD'],
+  NEXT_PUBLIC_HORIZON_URL: process.env['NEXT_PUBLIC_HORIZON_URL'],
 });
 
 export const RPC_URL = env.rpcUrl;
@@ -53,9 +53,9 @@ export const NATIVE_TOKEN = env.tokenId;
 export const BATCH_PAYOUT_CONTRACT = env.batchPayoutId;
 
 /** Where to send someone to fund a testnet account. */
-export const FRIENDBOT_URL = "https://friendbot.stellar.org";
+export const FRIENDBOT_URL = 'https://friendbot.stellar.org';
 
-const TESTNET_EXPLORER = "https://stellar.expert/explorer/testnet";
+const TESTNET_EXPLORER = 'https://stellar.expert/explorer/testnet';
 
 /**
  * Where the block explorer for the configured network lives, or `null`.
@@ -66,25 +66,19 @@ const TESTNET_EXPLORER = "https://stellar.expert/explorer/testnet";
  * provider) has none, because a link into the wrong network's explorer 404s
  * for every transaction and contract on it.
  */
-export function resolveExplorerBase(
-  rpcUrl: string,
-  override?: string,
-): string | null {
-  const explicit = override?.trim().replace(/\/+$/, "");
+export function resolveExplorerBase(rpcUrl: string, override?: string): string | null {
+  const explicit = override?.trim().replace(/\/+$/, '');
   if (explicit) return explicit;
 
   try {
     const { hostname } = new URL(rpcUrl);
-    return hostname.toLowerCase().includes("testnet") ? TESTNET_EXPLORER : null;
+    return hostname.toLowerCase().includes('testnet') ? TESTNET_EXPLORER : null;
   } catch {
     return null;
   }
 }
 
-const EXPLORER_BASE = resolveExplorerBase(
-  RPC_URL,
-  env.explorerUrl ?? undefined,
-);
+const EXPLORER_BASE = resolveExplorerBase(RPC_URL, env.explorerUrl ?? undefined);
 
 /** Block explorer link for a transaction, or `null` if the network has none. */
 export function explorerTx(hash: string): string | null {

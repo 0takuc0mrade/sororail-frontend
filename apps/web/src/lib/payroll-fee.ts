@@ -13,13 +13,13 @@
 export const INCLUSION_FEE_STROOPS = 100n;
 
 export type PayrollFeeEstimate =
-  | { kind: "exact"; total: bigint; transactions: number }
-  | { kind: "range"; min: bigint; max: bigint; transactions: number; failed: number }
-  | { kind: "unavailable"; transactions: number };
+  | { kind: 'exact'; total: bigint; transactions: number }
+  | { kind: 'range'; min: bigint; max: bigint; transactions: number; failed: number }
+  | { kind: 'unavailable'; transactions: number };
 
 export async function estimatePayrollFee<Chunk>(
   chunks: readonly Chunk[],
-  estimateChunk: (chunk: Chunk) => Promise<bigint>,
+  estimateChunk: (chunk: Chunk) => Promise<bigint>
 ): Promise<PayrollFeeEstimate> {
   const known: bigint[] = [];
   let failed = 0;
@@ -36,7 +36,7 @@ export async function estimatePayrollFee<Chunk>(
           outcomes[index] = null;
         }
       }
-    }),
+    })
   );
   for (const outcome of outcomes) {
     if (outcome === null) failed += 1;
@@ -44,15 +44,15 @@ export async function estimatePayrollFee<Chunk>(
   }
 
   const transactions = chunks.length;
-  if (known.length === 0) return { kind: "unavailable", transactions };
+  if (known.length === 0) return { kind: 'unavailable', transactions };
 
   const sum = known.reduce((total, fee) => total + fee, 0n);
-  if (failed === 0) return { kind: "exact", total: sum, transactions };
+  if (failed === 0) return { kind: 'exact', total: sum, transactions };
 
   const cheapest = known.reduce((a, b) => (b < a ? b : a));
   const dearest = known.reduce((a, b) => (b > a ? b : a));
   return {
-    kind: "range",
+    kind: 'range',
     min: sum + cheapest * BigInt(failed),
     max: sum + dearest * BigInt(failed),
     transactions,

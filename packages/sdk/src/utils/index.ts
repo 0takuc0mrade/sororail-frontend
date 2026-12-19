@@ -4,9 +4,9 @@ export {
   fromStroops,
   requirePositive,
   toStroops,
-} from "./amounts.js";
+} from './amounts.js';
 
-export { batchRead, batchReadSafe } from "./batch.js";
+export { batchRead, batchReadSafe } from './batch.js';
 
 export {
   addr,
@@ -19,4 +19,4 @@ export {
   u32,
   u64,
   vec,
-} from "./scval.js";
+} from './scval.js';

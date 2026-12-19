@@ -1,12 +1,12 @@
-"use client";
+'use client';
 
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
-import { CardSkeleton } from "@/components/CardSkeleton";
-import { ErrorNotice } from "@/components/Feedback";
-import { PositionHeader } from "@/components/PositionRegistry";
-import type { Position } from "@/lib/positions";
-import { RPC_URL } from "@/lib/network";
+import { CardSkeleton } from '@/components/CardSkeleton';
+import { ErrorNotice } from '@/components/Feedback';
+import { PositionHeader } from '@/components/PositionRegistry';
+import type { Position } from '@/lib/positions';
+import { RPC_URL } from '@/lib/network';
 
 /**
  * The shell every position card shares (#439): the other-network, load-error
@@ -34,9 +34,7 @@ export function PositionCardShell({
         <PositionHeader position={position} />
         <div className="notice notice--warn">
           <div className="notice__title">Different network</div>
-          <div className="notice__detail">
-            This position is from a different network.
-          </div>
+          <div className="notice__detail">This position is from a different network.</div>
         </div>
       </div>
     );

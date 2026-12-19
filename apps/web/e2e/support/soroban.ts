@@ -1,5 +1,5 @@
-import { expect, type Page } from "@playwright/test";
-import { Address, xdr } from "@stellar/stellar-sdk";
+import { expect, type Page } from '@playwright/test';
+import { Address, xdr } from '@stellar/stellar-sdk';
 
 /**
  * Shared wallet and RPC stubs for end-to-end flows that submit transactions.
@@ -10,19 +10,19 @@ import { Address, xdr } from "@stellar/stellar-sdk";
  * XDR types, so the SDK's parsers see the same shapes a node would return.
  */
 
-export const STUB_ADDRESS = "GC4RWN3HH5H5GMD3NT4MOIYC3H3Q3NUF4BFWATGDI7NKRVLRURKHSIMC";
-export const OTHER_ADDRESS = "GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI";
-export const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
-export const TESTNET_RPC = "https://soroban-testnet.stellar.org";
+export const STUB_ADDRESS = 'GC4RWN3HH5H5GMD3NT4MOIYC3H3Q3NUF4BFWATGDI7NKRVLRURKHSIMC';
+export const OTHER_ADDRESS = 'GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI';
+export const TESTNET_PASSPHRASE = 'Test SDF Network ; September 2015';
+export const TESTNET_RPC = 'https://soroban-testnet.stellar.org';
 
 // Same fixtures as the escrow-creation test in app.spec.ts: an account entry
 // for the source account, and minimal Soroban transaction data / envelope.
 const ACCOUNT_ENTRY_XDR =
-  "AAAAAAAAAAC5GzdnP0/TMHts+McjAtn3DbaF4EtgTMNH2qjVcaRUeQAAAAAF9eEAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAA";
-const TRANSACTION_DATA = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQ=";
+  'AAAAAAAAAAC5GzdnP0/TMHts+McjAtn3DbaF4EtgTMNH2qjVcaRUeQAAAAAF9eEAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAA';
+const TRANSACTION_DATA = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQ=';
 const ENVELOPE_XDR =
-  "AAAAAgAAAAC5GzdnP0/TMHts+McjAtn3DbaF4EtgTMNH2qjVcaRUeQAAAGQAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABq0jY5AAAAAAAAAAEAAAAAAAAACgAAAAdmaXh0dXJlAAAAAAEAAAACb2sAAAAAAAAAAAAA";
-const RESULT_XDR = "AAAAAAAAAGQAAAAAAAAAAAAAAAA=";
+  'AAAAAgAAAAC5GzdnP0/TMHts+McjAtn3DbaF4EtgTMNH2qjVcaRUeQAAAGQAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABq0jY5AAAAAAAAAAEAAAAAAAAACgAAAAdmaXh0dXJlAAAAAAEAAAACb2sAAAAAAAAAAAAA';
+const RESULT_XDR = 'AAAAAAAAAGQAAAAAAAAAAAAAAAA=';
 
 export interface Invocation {
   contract: string;
@@ -32,7 +32,7 @@ export interface Invocation {
 
 /** Reads the single contract call out of a base64 transaction envelope. */
 export function decodeInvocation(envelope: string): Invocation {
-  const tx = xdr.TransactionEnvelope.fromXDR(envelope, "base64").v1().tx();
+  const tx = xdr.TransactionEnvelope.fromXDR(envelope, 'base64').v1().tx();
   const call = tx.operations()[0]!.body().invokeHostFunctionOp().hostFunction().invokeContract();
   return {
     contract: Address.fromScAddress(call.contractAddress()).toString(),
@@ -55,11 +55,17 @@ function successMeta(returnValue: xdr.ScVal): string {
     return bytes;
   };
   return Buffer.concat([
-    word(3), word(0), word(0), word(0), word(0),
-    word(1), word(0), word(0),
+    word(3),
+    word(0),
+    word(0),
+    word(0),
+    word(0),
+    word(1),
+    word(0),
+    word(0),
     returnValue.toXDR(),
     word(0),
-  ]).toString("base64");
+  ]).toString('base64');
 }
 
 export interface SorobanHandlers {
@@ -76,7 +82,7 @@ export async function mockSoroban(page: Page, handlers: SorobanHandlers) {
 
   await page.route(/soroban-testnet\.stellar\.org/, async (route) => {
     const request = route.request();
-    if (request.method() !== "POST") {
+    if (request.method() !== 'POST') {
       await route.fallback();
       return;
     }
@@ -87,10 +93,10 @@ export async function mockSoroban(page: Page, handlers: SorobanHandlers) {
     };
     let result: Record<string, unknown>;
     switch (body.method) {
-      case "getNetwork":
+      case 'getNetwork':
         result = { passphrase: TESTNET_PASSPHRASE };
         break;
-      case "getLedgerEntries":
+      case 'getLedgerEntries':
         result = {
           latestLedger: 1,
           entries: [
@@ -98,32 +104,32 @@ export async function mockSoroban(page: Page, handlers: SorobanHandlers) {
           ],
         };
         break;
-      case "simulateTransaction": {
+      case 'simulateTransaction': {
         const call = decodeInvocation(body.params!.transaction!);
         result = {
           transactionData: TRANSACTION_DATA,
-          minResourceFee: "100",
+          minResourceFee: '100',
           latestLedger: 1,
           events: [],
-          results: [{ auth: [], xdr: handlers.simulate(call).toXDR("base64") }],
+          results: [{ auth: [], xdr: handlers.simulate(call).toXDR('base64') }],
         };
         break;
       }
-      case "sendTransaction": {
+      case 'sendTransaction': {
         const call = decodeInvocation(body.params!.transaction!);
         sent.push(call);
         lastReturn = handlers.send?.(call) ?? xdr.ScVal.scvVoid();
         result = {
-          status: "PENDING",
-          hash: sent.length.toString(16).padStart(64, "a"),
+          status: 'PENDING',
+          hash: sent.length.toString(16).padStart(64, 'a'),
           latestLedger: 1,
           latestLedgerCloseTime: 1,
         };
         break;
       }
-      case "getTransaction":
+      case 'getTransaction':
         result = {
-          status: "SUCCESS",
+          status: 'SUCCESS',
           latestLedger: 1,
           latestLedgerCloseTime: 1,
           oldestLedger: 1,
@@ -141,7 +147,7 @@ export async function mockSoroban(page: Page, handlers: SorobanHandlers) {
       default:
         result = {};
     }
-    await route.fulfill({ json: { jsonrpc: "2.0", id: body.id, result } });
+    await route.fulfill({ json: { jsonrpc: '2.0', id: body.id, result } });
   });
 
   return { sent };
@@ -156,8 +162,8 @@ export async function stubWallet(page: Page) {
     let current = address;
     const signed: string[] = [];
     const scope = globalThis as Record<string, unknown>;
-    scope["__signed"] = signed;
-    scope["freighterApi"] = {
+    scope['__signed'] = signed;
+    scope['freighterApi'] = {
       isConnected: async () => true,
       getAddress: async () => ({ address: current }),
       signTransaction: async (txXdr: string) => {
@@ -165,7 +171,7 @@ export async function stubWallet(page: Page) {
         return { signedTxXdr: txXdr };
       },
     };
-    scope["switchFreighterAccount"] = (next: string) => {
+    scope['switchFreighterAccount'] = (next: string) => {
       current = next;
     };
   }, STUB_ADDRESS);
@@ -174,7 +180,7 @@ export async function stubWallet(page: Page) {
 /** Number of transactions the stubbed wallet has signed so far. */
 export function signedCount(page: Page): Promise<number> {
   return page.evaluate(
-    () => ((globalThis as Record<string, unknown>)["__signed"] as string[]).length,
+    () => ((globalThis as Record<string, unknown>)['__signed'] as string[]).length
   );
 }
 
@@ -184,12 +190,12 @@ export async function switchAccount(page: Page, next: string) {
     (
       globalThis as unknown as { switchFreighterAccount: (a: string) => void }
     ).switchFreighterAccount(address);
-    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event('focus'));
   }, next);
-  await expect(page.locator("nav").locator(`[title="${next}"]`)).toBeVisible();
+  await expect(page.locator('nav').locator(`[title="${next}"]`)).toBeVisible();
 }
 
 /** The stub reports the site as authorised, so the session restores on load. */
 export async function waitForConnected(page: Page) {
-  await expect(page.getByText("Disconnect")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Disconnect')).toBeVisible({ timeout: 10_000 });
 }

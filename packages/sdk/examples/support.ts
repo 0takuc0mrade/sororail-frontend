@@ -7,8 +7,8 @@
  * thing. `check` and `checkEqual` turn what each example demonstrates into an
  * assertion, so the scheduled integration job goes red on a regression.
  */
-import { BaseClient, type PreparedCall } from "../src/clients/base.js";
-import { addr, asBigInt, asVoid, i128, u32 } from "../src/utils/scval.js";
+import { BaseClient, type PreparedCall } from '../src/clients/base.js';
+import { addr, asBigInt, asVoid, i128, u32 } from '../src/utils/scval.js';
 
 /** Fails the run when `condition` is false. */
 export function check(condition: unknown, message: string): asserts condition {
@@ -18,9 +18,7 @@ export function check(condition: unknown, message: string): asserts condition {
 /** Fails the run unless `actual === expected`. Works for bigint amounts. */
 export function checkEqual<T>(actual: T, expected: T, label: string): void {
   if (actual !== expected) {
-    throw new Error(
-      `Check failed: ${label} — expected ${String(expected)}, got ${String(actual)}`,
-    );
+    throw new Error(`Check failed: ${label} — expected ${String(expected)}, got ${String(actual)}`);
   }
 }
 
@@ -28,7 +26,7 @@ export function checkEqual<T>(actual: T, expected: T, label: string): void {
 export async function waitUntil(
   what: string,
   predicate: () => Promise<boolean>,
-  { timeoutMs = 120_000, intervalMs = 3_000 } = {},
+  { timeoutMs = 120_000, intervalMs = 3_000 } = {}
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!(await predicate())) {
@@ -46,7 +44,7 @@ export async function waitUntil(
  */
 export class TokenClient extends BaseClient {
   balance(id: string): Promise<bigint> {
-    return this.read("balance", [addr(id)], (value) => asBigInt(value, "balance"));
+    return this.read('balance', [addr(id)], (value) => asBigInt(value, 'balance'));
   }
 
   /** Lets `spender` pull up to `amount` from `from`. Requires `from`'s signature. */
@@ -59,9 +57,9 @@ export class TokenClient extends BaseClient {
     // 5,000 ledgers is several hours, comfortably longer than an example run.
     const { sequence } = await this.server.getLatestLedger();
     return this.prepare(
-      "approve",
+      'approve',
       [addr(args.from), addr(args.spender), i128(args.amount), u32(sequence + 5_000)],
-      asVoid,
+      asVoid
     );
   }
 }

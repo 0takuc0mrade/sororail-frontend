@@ -1,14 +1,14 @@
-import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { nativeToScVal, xdr } from '@stellar/stellar-sdk';
 
-import { ValidationError } from "../errors/index.js";
+import { ValidationError } from '../errors/index.js';
 import type {
   EqualSplitReceipt,
   MultiTokenPayment,
   Payment,
   Receipt,
   WeightedShare,
-} from "../types/index.js";
-import { requirePositive } from "../utils/amounts.js";
+} from '../types/index.js';
+import { requirePositive } from '../utils/amounts.js';
 import {
   addr,
   asBigInt,
@@ -19,8 +19,8 @@ import {
   i128,
   u32,
   vec,
-} from "../utils/scval.js";
-import { BaseClient, type PreparedCall } from "./base.js";
+} from '../utils/scval.js';
+import { BaseClient, type PreparedCall } from './base.js';
 
 /** Basis points in 100%. Weighted shares must sum to exactly this. */
 const MAX_BPS = 10_000;
@@ -31,7 +31,7 @@ const MEMO_BYTES = 32;
 function paymentToScVal(payment: Payment): xdr.ScVal {
   return nativeToScVal(
     { to: payment.to, amount: payment.amount },
-    { type: { to: ["symbol", "address"], amount: ["symbol", "i128"] } },
+    { type: { to: ['symbol', 'address'], amount: ['symbol', 'i128'] } }
   );
 }
 
@@ -40,11 +40,11 @@ function multiTokenPaymentToScVal(payment: MultiTokenPayment): xdr.ScVal {
     { to: payment.to, amount: payment.amount, token: payment.token },
     {
       type: {
-        to: ["symbol", "address"],
-        amount: ["symbol", "i128"],
-        token: ["symbol", "address"],
+        to: ['symbol', 'address'],
+        amount: ['symbol', 'i128'],
+        token: ['symbol', 'address'],
       },
-    },
+    }
   );
 }
 
@@ -56,9 +56,7 @@ function multiTokenPaymentToScVal(payment: MultiTokenPayment): xdr.ScVal {
 function memoToScVal(memo: Uint8Array | null | undefined): xdr.ScVal {
   if (memo == null) return xdr.ScVal.scvVoid();
   if (memo.length !== MEMO_BYTES) {
-    throw new ValidationError(
-      `memo must be exactly ${MEMO_BYTES} bytes, got ${memo.length}.`,
-    );
+    throw new ValidationError(`memo must be exactly ${MEMO_BYTES} bytes, got ${memo.length}.`);
   }
   return xdr.ScVal.scvBytes(Buffer.from(memo));
 }
@@ -68,48 +66,51 @@ function asMemo(value: unknown): Uint8Array | null {
   return asOptional(value, (v) => {
     if (v instanceof Uint8Array) return v;
     throw new ValidationError(
-      `Expected bytes for "memo", got ${JSON.stringify(v)}. The deployed contract may not match this SDK version.`,
+      `Expected bytes for "memo", got ${JSON.stringify(v)}. The deployed contract may not match this SDK version.`
     );
   });
 }
 
 function parseReceipt(value: unknown): Receipt {
-  const raw = asRecord(value, "Receipt");
+  const raw = asRecord(value, 'Receipt');
   return {
-    count: asNumber(raw["count"], "count"),
-    total: asBigInt(raw["total"], "total"),
-    memo: asMemo(raw["memo"]),
+    count: asNumber(raw['count'], 'count'),
+    total: asBigInt(raw['total'], 'total'),
+    memo: asMemo(raw['memo']),
   };
 }
 
 function parseEqualSplit(value: unknown): EqualSplitReceipt {
-  const raw = asRecord(value, "EqualSplitReceipt");
+  const raw = asRecord(value, 'EqualSplitReceipt');
   return {
-    count: asNumber(raw["count"], "count"),
-    total: asBigInt(raw["total"], "total"),
-    amountEach: asBigInt(raw["amount_each"], "amount_each"),
-    dust: asBigInt(raw["dust"], "dust"),
-    memo: asMemo(raw["memo"]),
+    count: asNumber(raw['count'], 'count'),
+    total: asBigInt(raw['total'], 'total'),
+    amountEach: asBigInt(raw['amount_each'], 'amount_each'),
+    dust: asBigInt(raw['dust'], 'dust'),
+    memo: asMemo(raw['memo']),
   };
 }
 
 function validate(payments: readonly Payment[]): void {
   if (payments.length === 0) {
-    throw new ValidationError("The payment list is empty.");
+    throw new ValidationError('The payment list is empty.');
   }
   for (const [index, payment] of payments.entries()) {
-    requirePositive(payment.amount, `payment ${index + 1} of ${payments.length} (to ${payment.to})`);
+    requirePositive(
+      payment.amount,
+      `payment ${index + 1} of ${payments.length} (to ${payment.to})`
+    );
   }
 }
 
 function validateMultiToken(payments: readonly MultiTokenPayment[]): void {
   if (payments.length === 0) {
-    throw new ValidationError("The payment list is empty.");
+    throw new ValidationError('The payment list is empty.');
   }
   for (const [index, payment] of payments.entries()) {
     requirePositive(
       payment.amount,
-      `payment ${index + 1} of ${payments.length} (token ${payment.token}, to ${payment.to})`,
+      `payment ${index + 1} of ${payments.length} (token ${payment.token}, to ${payment.to})`
     );
   }
 }
@@ -143,7 +144,7 @@ export class BatchPayoutClient extends BaseClient {
     validate(args.recipients);
     const memo = memoToScVal(args.memo);
     return this.prepare(
-      "execute",
+      'execute',
       [
         addr(args.funder),
         addr(args.token),
@@ -151,7 +152,7 @@ export class BatchPayoutClient extends BaseClient {
         bool(args.onlyEoa ?? false),
         memo,
       ],
-      parseReceipt,
+      parseReceipt
     );
   }
 
@@ -171,12 +172,12 @@ export class BatchPayoutClient extends BaseClient {
     memo?: Uint8Array | null;
   }): Promise<PreparedCall<Receipt>> {
     if (args.recipients.length === 0) {
-      throw new ValidationError("The recipient list is empty.");
+      throw new ValidationError('The recipient list is empty.');
     }
-    requirePositive(args.amountEach, "amount");
+    requirePositive(args.amountEach, 'amount');
     const memo = memoToScVal(args.memo);
     return this.prepare(
-      "execute_equal",
+      'execute_equal',
       [
         addr(args.funder),
         addr(args.token),
@@ -185,7 +186,7 @@ export class BatchPayoutClient extends BaseClient {
         bool(args.onlyEoa ?? false),
         memo,
       ],
-      parseReceipt,
+      parseReceipt
     );
   }
 
@@ -206,12 +207,12 @@ export class BatchPayoutClient extends BaseClient {
     memo?: Uint8Array | null;
   }): Promise<PreparedCall<EqualSplitReceipt>> {
     if (args.recipients.length === 0) {
-      throw new ValidationError("The recipient list is empty.");
+      throw new ValidationError('The recipient list is empty.');
     }
-    requirePositive(args.total, "total");
+    requirePositive(args.total, 'total');
     const memo = memoToScVal(args.memo);
     return this.prepare(
-      "execute_equal_split",
+      'execute_equal_split',
       [
         addr(args.funder),
         addr(args.token),
@@ -220,7 +221,7 @@ export class BatchPayoutClient extends BaseClient {
         bool(args.onlyEoa ?? false),
         memo,
       ],
-      parseEqualSplit,
+      parseEqualSplit
     );
   }
 
@@ -235,17 +236,13 @@ export class BatchPayoutClient extends BaseClient {
     onlyEoa?: boolean;
   }): Promise<EqualSplitReceipt> {
     if (args.recipients.length === 0) {
-      throw new ValidationError("The recipient list is empty.");
+      throw new ValidationError('The recipient list is empty.');
     }
-    requirePositive(args.total, "total");
+    requirePositive(args.total, 'total');
     return this.read(
-      "preview_equal",
-      [
-        vec(args.recipients.map((r) => addr(r))),
-        i128(args.total),
-        bool(args.onlyEoa ?? false),
-      ],
-      parseEqualSplit,
+      'preview_equal',
+      [vec(args.recipients.map((r) => addr(r))), i128(args.total), bool(args.onlyEoa ?? false)],
+      parseEqualSplit
     );
   }
 
@@ -264,27 +261,25 @@ export class BatchPayoutClient extends BaseClient {
     onlyEoa?: boolean;
     memo?: Uint8Array | null;
   }): Promise<PreparedCall<Receipt>> {
-    requirePositive(args.total, "total");
+    requirePositive(args.total, 'total');
     if (args.shares.length === 0) {
-      throw new ValidationError("The share list is empty.");
+      throw new ValidationError('The share list is empty.');
     }
     let sum = 0;
     for (const [index, share] of args.shares.entries()) {
       if (!Number.isInteger(share.bps) || share.bps < 0 || share.bps > MAX_BPS) {
         throw new ValidationError(
-          `share ${index + 1} (to ${share.to}) must be a whole number of basis points from 0 to ${MAX_BPS}.`,
+          `share ${index + 1} (to ${share.to}) must be a whole number of basis points from 0 to ${MAX_BPS}.`
         );
       }
       sum += share.bps;
     }
     if (sum !== MAX_BPS) {
-      throw new ValidationError(
-        `shares must sum to ${MAX_BPS} basis points, got ${sum}.`,
-      );
+      throw new ValidationError(`shares must sum to ${MAX_BPS} basis points, got ${sum}.`);
     }
     const memo = memoToScVal(args.memo);
     return this.prepare(
-      "execute_weighted",
+      'execute_weighted',
       [
         addr(args.funder),
         addr(args.token),
@@ -293,7 +288,7 @@ export class BatchPayoutClient extends BaseClient {
         bool(args.onlyEoa ?? false),
         memo,
       ],
-      parseReceipt,
+      parseReceipt
     );
   }
 
@@ -310,13 +305,13 @@ export class BatchPayoutClient extends BaseClient {
   }): Promise<PreparedCall<Receipt>> {
     validateMultiToken(args.payments);
     return this.prepare(
-      "execute_many_tokens",
+      'execute_many_tokens',
       [
         addr(args.funder),
         vec(args.payments.map(multiTokenPaymentToScVal)),
         bool(args.onlyEoa ?? false),
       ],
-      parseReceipt,
+      parseReceipt
     );
   }
 
@@ -333,11 +328,7 @@ export class BatchPayoutClient extends BaseClient {
    */
   preview(recipients: readonly Payment[], onlyEoa = false): Promise<Receipt> {
     validate(recipients);
-    return this.read(
-      "preview",
-      [vec(recipients.map(paymentToScVal)), bool(onlyEoa)],
-      parseReceipt,
-    );
+    return this.read('preview', [vec(recipients.map(paymentToScVal)), bool(onlyEoa)], parseReceipt);
   }
 
   /**
@@ -347,16 +338,13 @@ export class BatchPayoutClient extends BaseClient {
    * resource limits and may change between deployments.
    */
   maxRecipients(): Promise<number> {
-    return this.read("max_recipients", [], (v) => asNumber(v, "max_recipients"));
+    return this.read('max_recipients', [], (v) => asNumber(v, 'max_recipients'));
   }
 
   /** Splits an oversized payroll into batches this contract will accept. */
-  static chunk(
-    recipients: readonly Payment[],
-    maxRecipients: number,
-  ): Payment[][] {
+  static chunk(recipients: readonly Payment[], maxRecipients: number): Payment[][] {
     if (!Number.isInteger(maxRecipients) || maxRecipients < 1) {
-      throw new ValidationError("maxRecipients must be a whole number of at least 1.");
+      throw new ValidationError('maxRecipients must be a whole number of at least 1.');
     }
     const batches: Payment[][] = [];
     for (let i = 0; i < recipients.length; i += maxRecipients) {

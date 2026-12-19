@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 /**
  * A schedule drawn as a schedule.
@@ -9,7 +9,7 @@
  * time axis.
  */
 
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from '@/lib/format';
 
 export interface ScheduleMark {
   /** Ledger timestamp, seconds. */
@@ -40,9 +40,7 @@ export function Schedule({
   marks?: ScheduleMark[];
 }) {
   const elapsed = percent(now, start, end);
-  const sortedMarks = [...marks].sort((a, b) =>
-    a.at < b.at ? -1 : a.at > b.at ? 1 : 0,
-  );
+  const sortedMarks = [...marks].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 
   return (
     <div>
@@ -76,9 +74,7 @@ export function Schedule({
       </div>
       <div className="schedule-axis">
         <span>{formatDate(start)}</span>
-        <span>
-          {now < end ? `now · ${formatDate(now)}` : `ended ${formatDate(end)}`}
-        </span>
+        <span>{now < end ? `now · ${formatDate(now)}` : `ended ${formatDate(end)}`}</span>
         <span>{formatDate(end)}</span>
       </div>
     </div>

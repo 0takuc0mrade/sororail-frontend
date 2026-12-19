@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { getDefaultRpc } from "@/lib/rpc";
+import { getDefaultRpc } from '@/lib/rpc';
 
 /** How long a transaction may stay unconfirmed before the banner says so (#398). */
 export const PENDING_TIMEOUT_MS = 45_000;
 
 const TICK_MS = 1_000;
 
-export type PendingTransactionStatus = "idle" | "pending" | "timeout" | "success";
+export type PendingTransactionStatus = 'idle' | 'pending' | 'timeout' | 'success';
 
 interface RunState {
   status: PendingTransactionStatus;
@@ -17,7 +17,13 @@ interface RunState {
   now: number;
 }
 
-const IDLE_RUN: RunState = { status: "idle", hash: undefined, startedAt: null, endedAt: null, now: 0 };
+const IDLE_RUN: RunState = {
+  status: 'idle',
+  hash: undefined,
+  startedAt: null,
+  endedAt: null,
+  now: 0,
+};
 
 export interface PendingTransactionOptions {
   /** True from the moment a transaction is signed until it is confirmed or fails. */
@@ -67,14 +73,14 @@ export function usePendingTransaction({
       wasPending.current = true;
       hashAtStart.current = hash;
       const started = Date.now();
-      setRun({ status: "pending", hash, startedAt: started, endedAt: null, now: started });
+      setRun({ status: 'pending', hash, startedAt: started, endedAt: null, now: started });
     } else if (!pending && wasPending.current) {
       wasPending.current = false;
       const ended = Date.now();
       setRun((previous) => {
-        if (previous.status === "idle") return previous;
+        if (previous.status === 'idle') return previous;
         if (hash && hash !== hashAtStart.current) {
-          return { ...previous, status: "success", hash, endedAt: ended, now: ended };
+          return { ...previous, status: 'success', hash, endedAt: ended, now: ended };
         }
         return IDLE_RUN;
       });
@@ -86,12 +92,14 @@ export function usePendingTransaction({
   useEffect(() => {
     if (!wasPending.current || !hash) return;
     setRun((previous) =>
-      previous.status === "pending" || previous.status === "timeout" ? { ...previous, hash } : previous,
+      previous.status === 'pending' || previous.status === 'timeout'
+        ? { ...previous, hash }
+        : previous
     );
   }, [hash]);
 
   useEffect(() => {
-    if (run.status !== "pending" && run.status !== "timeout") return;
+    if (run.status !== 'pending' && run.status !== 'timeout') return;
     const id = setInterval(() => {
       setRun((previous) => ({ ...previous, now: Date.now() }));
     }, TICK_MS);
@@ -99,10 +107,12 @@ export function usePendingTransaction({
   }, [run.status]);
 
   useEffect(() => {
-    if (run.status !== "pending") return;
+    if (run.status !== 'pending') return;
     const id = setTimeout(() => {
       setRun((previous) =>
-        previous.status === "pending" ? { ...previous, status: "timeout", now: Date.now() } : previous,
+        previous.status === 'pending'
+          ? { ...previous, status: 'timeout', now: Date.now() }
+          : previous
       );
     }, timeoutMs);
     return () => clearTimeout(id);
@@ -112,22 +122,22 @@ export function usePendingTransaction({
 
   const checkAgain = useCallback(async () => {
     setRun((previous) => {
-      if (previous.status !== "timeout" || !previous.hash) return previous;
+      if (previous.status !== 'timeout' || !previous.hash) return previous;
       return previous;
     });
     // Read the current hash outside of a setState call so we can use it in the async path.
     const currentHash = run.hash;
-    if (run.status !== "timeout" || !currentHash) return;
+    if (run.status !== 'timeout' || !currentHash) return;
 
     try {
       const { server } = getDefaultRpc();
       const result = await server.getTransaction(currentHash);
-      if (result.status === "SUCCESS") {
+      if (result.status === 'SUCCESS') {
         const ended = Date.now();
         setRun((previous) =>
-          previous.status === "timeout"
-            ? { ...previous, status: "success", endedAt: ended, now: ended }
-            : previous,
+          previous.status === 'timeout'
+            ? { ...previous, status: 'success', endedAt: ended, now: ended }
+            : previous
         );
       }
       // NOT_FOUND or FAILED: stay on timeout so the user can dismiss or retry later.

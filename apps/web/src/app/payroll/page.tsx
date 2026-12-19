@@ -1,17 +1,17 @@
-"use client";
+'use client';
 
-import { AddressBook } from "@/components/AddressBook";
-import { Confirm } from "@/components/Confirm";
-import { ContractLink } from "@/components/ContractLink";
-import { ErrorNotice } from "@/components/Feedback";
-import { Money } from "@/components/Money";
-import { PayrollChunkProgress } from "@/components/PayrollChunkProgress";
-import { PayrollPreview } from "@/components/PayrollPreview";
-import { PayrollResults } from "@/components/PayrollResults";
-import { PendingTransactionBanner } from "@/components/PendingTransactionBanner";
-import { usePayroll } from "@/hooks/usePayroll";
-import { usePendingTransaction } from "@/hooks/usePendingTransaction";
-import { BATCH_PAYOUT_CONTRACT } from "@/lib/network";
+import { AddressBook } from '@/components/AddressBook';
+import { Confirm } from '@/components/Confirm';
+import { ContractLink } from '@/components/ContractLink';
+import { ErrorNotice } from '@/components/Feedback';
+import { Money } from '@/components/Money';
+import { PayrollChunkProgress } from '@/components/PayrollChunkProgress';
+import { PayrollPreview } from '@/components/PayrollPreview';
+import { PayrollResults } from '@/components/PayrollResults';
+import { PendingTransactionBanner } from '@/components/PendingTransactionBanner';
+import { usePayroll } from '@/hooks/usePayroll';
+import { usePendingTransaction } from '@/hooks/usePendingTransaction';
+import { BATCH_PAYOUT_CONTRACT } from '@/lib/network';
 
 export default function PayrollPage() {
   const payroll = usePayroll();
@@ -57,8 +57,11 @@ export default function PayrollPage() {
   } = payroll;
 
   // A batch is in flight from signature until it is in a ledger (#398).
-  const inFlight = busy && chunks.some((chunk) => chunk.state === "pending" || chunk.state === "signed");
-  const latestHash = [...chunks].reverse().find((chunk) => chunk.state === "confirmed" && chunk.hash)?.hash;
+  const inFlight =
+    busy && chunks.some((chunk) => chunk.state === 'pending' || chunk.state === 'signed');
+  const latestHash = [...chunks]
+    .reverse()
+    .find((chunk) => chunk.state === 'confirmed' && chunk.hash)?.hash;
   const transaction = usePendingTransaction({ pending: inFlight, hash: latestHash });
 
   return (
@@ -66,8 +69,8 @@ export default function PayrollPage() {
       <div>
         <h1>Payroll</h1>
         <p className="muted page-intro">
-          Pay many recipients in contract-sized batches. Each batch is
-          all-or-nothing: if any transfer fails, nobody in that batch is paid.
+          Pay many recipients in contract-sized batches. Each batch is all-or-nothing: if any
+          transfer fails, nobody in that batch is paid.
         </p>
       </div>
 
@@ -92,20 +95,24 @@ export default function PayrollPage() {
       <div className="card stack stack--tight">
         <h2 id="payroll-token-heading">Payment token</h2>
         <div className="field">
-          <label className="label" htmlFor="payroll-token-mode">Token</label>
+          <label className="label" htmlFor="payroll-token-mode">
+            Token
+          </label>
           <select
             id="payroll-token-mode"
             value={tokenMode}
-            onChange={(event) => setTokenMode(event.target.value as "native" | "custom")}
+            onChange={(event) => setTokenMode(event.target.value as 'native' | 'custom')}
           >
             <option value="native">XLM (native)</option>
             <option value="custom">Custom token contract</option>
           </select>
         </div>
-        {tokenMode === "custom" ? (
+        {tokenMode === 'custom' ? (
           <>
             <div className="field">
-              <label className="label" htmlFor="payroll-custom-token">Token contract address</label>
+              <label className="label" htmlFor="payroll-custom-token">
+                Token contract address
+              </label>
               <input
                 id="payroll-custom-token"
                 value={customToken}
@@ -114,14 +121,19 @@ export default function PayrollPage() {
                 spellCheck={false}
               />
             </div>
-            {customTokenMetadata.status === "ready" ? (
+            {customTokenMetadata.status === 'ready' ? (
               <p className="small muted m-0">
-                {customTokenMetadata.metadata.symbol} · {customTokenMetadata.metadata.name} · {customTokenMetadata.metadata.decimals} decimals
+                {customTokenMetadata.metadata.symbol} · {customTokenMetadata.metadata.name} ·{' '}
+                {customTokenMetadata.metadata.decimals} decimals
               </p>
-            ) : customTokenMetadata.status === "loading" ? (
-              <p className="small muted m-0" role="status">Reading token details…</p>
-            ) : customTokenMetadata.status === "error" ? (
-              <p className="small text-danger m-0" role="alert">That contract is not a valid token.</p>
+            ) : customTokenMetadata.status === 'loading' ? (
+              <p className="small muted m-0" role="status">
+                Reading token details…
+              </p>
+            ) : customTokenMetadata.status === 'error' ? (
+              <p className="small text-danger m-0" role="alert">
+                That contract is not a valid token.
+              </p>
             ) : null}
           </>
         ) : (
@@ -130,13 +142,12 @@ export default function PayrollPage() {
 
         <h2 id="recipients-heading">Recipients</h2>
         <p className="small muted m-0">
-          One per line: <code>account address, amount</code>. Lines starting
-          with <code>#</code> are ignored. Paste below, or drop/upload a CSV
-          file.
+          One per line: <code>account address, amount</code>. Lines starting with <code>#</code> are
+          ignored. Paste below, or drop/upload a CSV file.
         </p>
 
         <div
-          className={`dropzone${dragActive ? " dropzone--active" : ""}`}
+          className={`dropzone${dragActive ? ' dropzone--active' : ''}`}
           onDragOver={(event) => {
             event.preventDefault();
             setDragActive(true);
@@ -164,7 +175,7 @@ export default function PayrollPage() {
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) loadCsvFile(file);
-              event.target.value = "";
+              event.target.value = '';
             }}
           />
         </div>
@@ -194,7 +205,7 @@ export default function PayrollPage() {
           id="payroll-csv-textarea"
           value={csv}
           onChange={(event) => editCsv(event.target.value)}
-          placeholder={"# address,amount\nGABC…,12.50\nGDEF…,100"}
+          placeholder={'# address,amount\nGABC…,12.50\nGDEF…,100'}
           spellCheck={false}
         />
 
@@ -205,15 +216,17 @@ export default function PayrollPage() {
             <div className="label">Total</div>
             <Money value={total} size="lg" decimals={decimals ?? undefined} />
             <span className="small muted ml-md">
-              {valid.length} recipient{valid.length === 1 ? "" : "s"}
-              {invalid.length > 0 ? `, ${invalid.length} line(s) to fix` : ""}
+              {valid.length} recipient{valid.length === 1 ? '' : 's'}
+              {invalid.length > 0 ? `, ${invalid.length} line(s) to fix` : ''}
             </span>
           </div>
           <div className="row">
             <button
               type="button"
               onClick={() => void preview()}
-              disabled={!address || !decimalsKnown || !batches || valid.length === 0 || invalid.length > 0}
+              disabled={
+                !address || !decimalsKnown || !batches || valid.length === 0 || invalid.length > 0
+              }
             >
               Check against chain
             </button>
@@ -231,18 +244,21 @@ export default function PayrollPage() {
                 invalid.length > 0
               }
             >
-              Pay {valid.length || ""}
+              Pay {valid.length || ''}
             </button>
           </div>
         </div>
 
         {address && balanceError ? (
-          <p className="small text-danger m-0">Could not read your token balance, so this payout is blocked.</p>
+          <p className="small text-danger m-0">
+            Could not read your token balance, so this payout is blocked.
+          </p>
         ) : null}
         {shortfall > 0n ? (
           <p className="small text-danger m-0">
-            Insufficient balance: this payout is <Money value={shortfall} decimals={decimals ?? undefined} /> more
-            than your balance of <Money value={balance ?? 0n} decimals={decimals ?? undefined} />. Reduce the amounts or
+            Insufficient balance: this payout is{' '}
+            <Money value={shortfall} decimals={decimals ?? undefined} /> more than your balance of{' '}
+            <Money value={balance ?? 0n} decimals={decimals ?? undefined} />. Reduce the amounts or
             top up the account before paying.
           </p>
         ) : null}
@@ -251,37 +267,40 @@ export default function PayrollPage() {
       </div>
 
       <p className="small muted">
-        Batch payout contract{" "}
+        Batch payout contract{' '}
         <ContractLink className="addr" id={BATCH_PAYOUT_CONTRACT}>
           {BATCH_PAYOUT_CONTRACT}
         </ContractLink>
-        . It is stateless and holds no funds, so this one deployment is shared
-        by everybody.
+        . It is stateless and holds no funds, so this one deployment is shared by everybody.
       </p>
 
       {confirming ? (
         <Confirm
-          title={`Pay ${valid.length} recipient${valid.length === 1 ? "" : "s"}`}
+          title={`Pay ${valid.length} recipient${valid.length === 1 ? '' : 's'}`}
           lines={[
-            { label: "Total", value: <Money value={total} decimals={decimals ?? undefined} /> },
-            { label: "Recipients", value: valid.length },
-            { label: "Transactions", value: batches?.length ?? 0 },
+            { label: 'Total', value: <Money value={total} decimals={decimals ?? undefined} /> },
+            { label: 'Recipients', value: valid.length },
+            { label: 'Transactions', value: batches?.length ?? 0 },
             {
-              label: "Paid from",
-              value: address ? <span className="addr">{address}</span> : "—",
+              label: 'Paid from',
+              value: address ? <span className="addr">{address}</span> : '—',
             },
           ]}
           irreversible={
             (batches?.length ?? 0) > 1
               ? `The payments settle on chain and cannot be reversed. This is sent as ${batches?.length} separate transactions — each is all-or-nothing on its own, so an earlier batch stays paid even if a later one fails. Ensure your account balance covers the total amount.`
-              : "The payments settle on chain and cannot be reversed. If any single transfer fails, the whole batch is rolled back and nobody is paid. Ensure your account balance covers the total amount."
+              : 'The payments settle on chain and cannot be reversed. If any single transfer fails, the whole batch is rolled back and nobody is paid. Ensure your account balance covers the total amount.'
           }
           confirmLabel={`Pay ${valid.length}`}
           busy={busy}
           error={
             sendError || chunks.length > 1 ? (
               <>
-                <PayrollChunkProgress chunks={chunks} busy={busy} onRetry={(index) => void retryFrom(index)} />
+                <PayrollChunkProgress
+                  chunks={chunks}
+                  busy={busy}
+                  onRetry={(index) => void retryFrom(index)}
+                />
                 {sendError ? <ErrorNotice error={sendError} /> : null}
               </>
             ) : null

@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** Where an unsent payroll CSV is kept between reloads (#421). Only this browser can see it. */
-export const PAYROLL_DRAFT_KEY = "sororail.payroll-draft";
+export const PAYROLL_DRAFT_KEY = 'sororail.payroll-draft';
 export const PAYROLL_DRAFT_DELAY_MS = 750;
 
 // Every access is guarded: storage can be disabled, full, or throw on access in

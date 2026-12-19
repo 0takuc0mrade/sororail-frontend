@@ -50,21 +50,21 @@
   --space-sm: 0.35rem;
   --space-md: 0.5rem;
 
-  --font-body: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-body:
+    var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
   /*
    * Monetary figures need true tabular figures so columns align. The system
    * stack is fine for prose but its digits are proportional, so amounts get an
    * explicit monospace stack instead.
    */
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas,
-    monospace;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
 }
 
 /* Dark palette — applied by prefers-color-scheme OR by the manual toggle
    (data-theme="dark" on <html>, set by ThemeToggle and the anti-FOUC script). */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme='light']) {
     --bg: #171614;
     --surface: #1f1e1b;
     --surface-sunken: #14130f;
@@ -91,7 +91,7 @@
 }
 
 /* Manual dark override — wins even when prefers-color-scheme is light. */
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #171614;
   --surface: #1f1e1b;
@@ -118,7 +118,7 @@
 }
 
 /* Manual light override — wins even when prefers-color-scheme is dark. */
-:root[data-theme="light"] {
+:root[data-theme='light'] {
   color-scheme: light;
 }
 
@@ -272,7 +272,7 @@ h3 {
 .amount {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
+  font-feature-settings: 'tnum' 1;
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -396,7 +396,9 @@ h3 {
   border: 1px dashed var(--border);
   border-radius: var(--radius-md, 8px);
   padding: 0.75rem 1rem;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
 }
 
 .dropzone--active {
@@ -470,7 +472,9 @@ button,
   color: var(--text);
   padding: 0.5rem 0.9rem;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
 }
 
 button:hover:not(:disabled) {
@@ -529,8 +533,8 @@ textarea {
   width: 100%;
 }
 
-input[inputmode="decimal"],
-input[type="number"],
+input[inputmode='decimal'],
+input[type='number'],
 input.mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

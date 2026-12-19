@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { RPC_URL } from "./network";
-import { isValidContractStrKey } from "./strkey";
+import { RPC_URL } from './network';
+import { isValidContractStrKey } from './strkey';
 
 /**
  * The registry of contract instances this browser knows about.
@@ -20,7 +20,7 @@ import { isValidContractStrKey } from "./strkey";
  * If the contracts move to an id-keyed design, this file is what disappears.
  */
 
-export type PositionKind = "stream" | "vesting" | "escrow";
+export type PositionKind = 'stream' | 'vesting' | 'escrow';
 
 export interface Position {
   kind: PositionKind;
@@ -41,10 +41,12 @@ export const MAX_LABEL_LENGTH = 80;
  * where these can hide or reorder what the user sees.
  */
 /** Bidi marks, embeddings, overrides and isolates, as code points so the source holds none of them literally. */
-const BIDI_CONTROLS = [0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069];
+const BIDI_CONTROLS = [
+  0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069,
+];
 const UNSAFE_LABEL_CHARS = new RegExp(
-  `[\x00-\x1f\x7f-\x9f${BIDI_CONTROLS.map((cp) => String.fromCharCode(cp)).join("")}]`,
-  "g",
+  `[\x00-\x1f\x7f-\x9f${BIDI_CONTROLS.map((cp) => String.fromCharCode(cp)).join('')}]`,
+  'g'
 );
 
 /**
@@ -54,12 +56,14 @@ const UNSAFE_LABEL_CHARS = new RegExp(
  * printable is left, so callers can fall back to the contract ID.
  */
 export function sanitizeLabel(raw: string): string {
-  const cleaned = raw.replace(UNSAFE_LABEL_CHARS, " ").replace(/\s+/g, " ").trim();
+  const cleaned = raw.replace(UNSAFE_LABEL_CHARS, ' ').replace(/\s+/g, ' ').trim();
   const chars = Array.from(cleaned);
-  return chars.length > MAX_LABEL_LENGTH ? chars.slice(0, MAX_LABEL_LENGTH).join("").trimEnd() : cleaned;
+  return chars.length > MAX_LABEL_LENGTH
+    ? chars.slice(0, MAX_LABEL_LENGTH).join('').trimEnd()
+    : cleaned;
 }
 
-const STORAGE_KEY_PREFIX = "sororail.positions";
+const STORAGE_KEY_PREFIX = 'sororail.positions';
 
 /**
  * Schema version of the registry written by this build.
@@ -85,10 +89,10 @@ const MIGRATIONS: Record<number, (data: unknown) => unknown> = {
   1: (data) => {
     if (!Array.isArray(data)) return [];
     return data.map((entry) => {
-      if (typeof entry === "object" && entry !== null) {
+      if (typeof entry === 'object' && entry !== null) {
         return {
           ...entry,
-          network: (entry as Record<string, unknown>)["network"] ?? RPC_URL,
+          network: (entry as Record<string, unknown>)['network'] ?? RPC_URL,
         };
       }
       return entry;
@@ -135,18 +139,18 @@ function handlePositionEvent(): void {
  * `storage` events both notify.
  */
 export function subscribePositions(listener: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
+  if (typeof window === 'undefined') return () => {};
   const first = storeListeners.size === 0;
   storeListeners.add(listener);
   if (first) {
-    window.addEventListener("storage", handleStorageEvent);
-    window.addEventListener("sororail:positions", handlePositionEvent);
+    window.addEventListener('storage', handleStorageEvent);
+    window.addEventListener('sororail:positions', handlePositionEvent);
   }
   return () => {
     storeListeners.delete(listener);
     if (storeListeners.size === 0) {
-      window.removeEventListener("storage", handleStorageEvent);
-      window.removeEventListener("sororail:positions", handlePositionEvent);
+      window.removeEventListener('storage', handleStorageEvent);
+      window.removeEventListener('sororail:positions', handlePositionEvent);
     }
   };
 }
@@ -215,7 +219,7 @@ function migrate(data: unknown, fromVersion: number): unknown | null {
 }
 
 function read(): Position[] {
-  if (typeof window === "undefined") return [];
+  if (typeof window === 'undefined') return [];
 
   // Prefer the current key, then walk down to older versioned keys so data
   // written before a schema bump is migrated rather than abandoned.
@@ -253,23 +257,21 @@ function read(): Position[] {
 }
 
 function isPosition(value: unknown): value is Position {
-  if (typeof value !== "object" || value === null) return false;
+  if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Record<string, unknown>;
   return (
-    typeof candidate["contractId"] === "string" &&
-    typeof candidate["label"] === "string" &&
-    typeof candidate["addedAt"] === "number" &&
-    Number.isFinite(candidate["addedAt"]) &&
-    typeof candidate["kind"] === "string" &&
-    ["stream", "vesting", "escrow"].includes(
-      candidate["kind"] as string,
-    ) &&
-    typeof candidate["network"] === "string"
+    typeof candidate['contractId'] === 'string' &&
+    typeof candidate['label'] === 'string' &&
+    typeof candidate['addedAt'] === 'number' &&
+    Number.isFinite(candidate['addedAt']) &&
+    typeof candidate['kind'] === 'string' &&
+    ['stream', 'vesting', 'escrow'].includes(candidate['kind'] as string) &&
+    typeof candidate['network'] === 'string'
   );
 }
 
 function write(positions: Position[]): boolean {
-  if (typeof window === "undefined") return false;
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(positions));
   } catch {
@@ -277,7 +279,7 @@ function write(positions: Position[]): boolean {
     // would return stale data and imply that the update was saved.
     return false;
   }
-  window.dispatchEvent(new Event("sororail:positions"));
+  window.dispatchEvent(new Event('sororail:positions'));
   return true;
 }
 
@@ -289,15 +291,11 @@ export function addPosition(
   kind: PositionKind,
   contractId: string,
   label: string,
-  network: string = RPC_URL,
+  network: string = RPC_URL
 ): boolean {
   const normalized = contractId.trim().toUpperCase();
   const existing = read();
-  if (
-    existing.some(
-      (p) => p.contractId.toUpperCase() === normalized && p.network === network,
-    )
-  ) {
+  if (existing.some((p) => p.contractId.toUpperCase() === normalized && p.network === network)) {
     return false;
   }
   return write([
@@ -323,9 +321,7 @@ export function restorePosition(position: Position): void {
   const existing = read();
   if (
     existing.some(
-      (p) =>
-        p.contractId.toUpperCase() === normalized &&
-        p.network === position.network,
+      (p) => p.contractId.toUpperCase() === normalized && p.network === position.network
     )
   ) {
     return;
@@ -338,7 +334,7 @@ export function renamePosition(contractId: string, label: string): void {
   if (!trimmed) return;
   const normalized = contractId.trim().toUpperCase();
   write(
-    read().map((p) => (p.contractId.toUpperCase() === normalized ? { ...p, label: trimmed } : p)),
+    read().map((p) => (p.contractId.toUpperCase() === normalized ? { ...p, label: trimmed } : p))
   );
 }
 
@@ -365,20 +361,20 @@ export function exportPositions(): string {
  */
 function backupPositions(parsed: unknown): unknown[] {
   if (Array.isArray(parsed)) return parsed;
-  if (typeof parsed !== "object" || parsed === null) {
-    throw new Error("Expected a SoroRail positions backup.");
+  if (typeof parsed !== 'object' || parsed === null) {
+    throw new Error('Expected a SoroRail positions backup.');
   }
   const { version, positions } = parsed as Record<string, unknown>;
-  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) {
-    throw new Error("This backup has no valid version number.");
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    throw new Error('This backup has no valid version number.');
   }
   if (version > SCHEMA_VERSION) {
     throw new Error(
-      `This backup is schema version ${version}, but this app reads up to version ${SCHEMA_VERSION}. Update the app and try again.`,
+      `This backup is schema version ${version}, but this app reads up to version ${SCHEMA_VERSION}. Update the app and try again.`
     );
   }
   if (!Array.isArray(positions)) {
-    throw new Error("Expected a JSON array of positions.");
+    throw new Error('Expected a JSON array of positions.');
   }
   const upgraded = migrate(positions, version);
   if (!Array.isArray(upgraded)) {
@@ -400,20 +396,20 @@ export interface ImportPositionsResult {
 export function importPositions(json: string): ImportPositionsResult {
   if (json.length > MAX_IMPORT_SIZE) {
     throw new Error(
-      `That file is too large to be a positions backup (limit ${MAX_IMPORT_SIZE / 1024} KB).`,
+      `That file is too large to be a positions backup (limit ${MAX_IMPORT_SIZE / 1024} KB).`
     );
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
   } catch {
-    throw new Error("That file is not valid JSON.");
+    throw new Error('That file is not valid JSON.');
   }
   const upgraded = backupPositions(parsed).map((item) => {
     if (
-      typeof item === "object" &&
+      typeof item === 'object' &&
       item !== null &&
-      typeof (item as Record<string, unknown>)["network"] !== "string"
+      typeof (item as Record<string, unknown>)['network'] !== 'string'
     ) {
       return { ...item, network: RPC_URL };
     }
@@ -421,13 +417,11 @@ export function importPositions(json: string): ImportPositionsResult {
   });
   const incoming = upgraded.filter(isPosition);
   if (incoming.length === 0) {
-    throw new Error("No valid positions found in that file.");
+    throw new Error('No valid positions found in that file.');
   }
 
   const existing = read();
-  const existingKeys = new Set(
-    existing.map((p) => `${p.network}::${p.contractId.toUpperCase()}`),
-  );
+  const existingKeys = new Set(existing.map((p) => `${p.network}::${p.contractId.toUpperCase()}`));
   const toAdd: Position[] = [];
   for (const p of incoming) {
     const normalizedId = p.contractId.trim().toUpperCase();

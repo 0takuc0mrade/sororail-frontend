@@ -1,4 +1,4 @@
-import { formatTokenAmount } from "@/lib/format";
+import { formatTokenAmount } from '@/lib/format';
 
 /**
  * The estimated network fee shown in the Confirm dialog (#399).
@@ -8,9 +8,7 @@ import { formatTokenAmount } from "@/lib/format";
  * `describeNetworkFee` turns it into text, through the shared formatter.
  */
 export type NetworkFeeState =
-  | { status: "loading" }
-  | { status: "ready"; stroops: bigint }
-  | { status: "unavailable" };
+  { status: 'loading' } | { status: 'ready'; stroops: bigint } | { status: 'unavailable' };
 
 /** Stellar amounts have 7 decimal places (1 XLM = 10^7 stroops). */
 const XLM_DECIMALS = 7;
@@ -21,11 +19,11 @@ const XLM_DECIMALS = 7;
  */
 export function describeNetworkFee(fee: NetworkFeeState, locale?: string): string {
   switch (fee.status) {
-    case "loading":
-      return "Estimating…";
-    case "ready":
+    case 'loading':
+      return 'Estimating…';
+    case 'ready':
       return `${formatTokenAmount(fee.stroops, XLM_DECIMALS, locale)} XLM`;
-    case "unavailable":
-      return "Fee unavailable";
+    case 'unavailable':
+      return 'Fee unavailable';
   }
 }

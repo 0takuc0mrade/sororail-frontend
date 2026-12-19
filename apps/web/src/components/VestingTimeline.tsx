@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 interface VestingTimelineProps {
   /** Stream start timestamp (seconds). */
@@ -37,13 +37,7 @@ const SVG_H = 24;
  * nothing vests here.
  * Phase 2 (vesting period): cliff → end, filled proportionally to progress.
  */
-export function VestingTimeline({
-  start,
-  cliff,
-  duration,
-  now,
-  revokedAt,
-}: VestingTimelineProps) {
+export function VestingTimeline({ start, cliff, duration, now, revokedAt }: VestingTimelineProps) {
   if (duration === 0n) return null;
 
   const cliffAt = start + cliff;
@@ -55,39 +49,33 @@ export function VestingTimeline({
 
   const beforeCliff = now < cliffAt;
 
-  const vestingElapsed =
-    now <= cliffAt
-      ? 0n
-      : clamp(now, cliffAt, endAt) - cliffAt;
+  const vestingElapsed = now <= cliffAt ? 0n : clamp(now, cliffAt, endAt) - cliffAt;
 
-  const vestedPct =
-    vestingDuration > 0n ? pctNum(vestingElapsed, vestingDuration) : 0;
+  const vestedPct = vestingDuration > 0n ? pctNum(vestingElapsed, vestingDuration) : 0;
 
-  const vestedBarW = ((vestedPct / 100) * (SVG_W - cliffX));
+  const vestedBarW = (vestedPct / 100) * (SVG_W - cliffX);
 
   // If revoked, mark that point in the vesting phase.
   const revokedX =
     revokedAt && revokedAt > cliffAt && revokedAt <= endAt
-      ? cliffX + pctNum(revokedAt - cliffAt, vestingDuration) / 100 * (SVG_W - cliffX)
+      ? cliffX + (pctNum(revokedAt - cliffAt, vestingDuration) / 100) * (SVG_W - cliffX)
       : null;
 
-  const patternId = "vt-hatch";
+  const patternId = 'vt-hatch';
 
   return (
     <div>
-      <div className="label" style={{ marginBottom: "0.25rem" }}>
+      <div className="label" style={{ marginBottom: '0.25rem' }}>
         Vesting timeline
       </div>
       <svg
         viewBox={`0 0 ${SVG_W} ${SVG_H}`}
         width="100%"
         height={SVG_H}
-        style={{ display: "block" }}
+        style={{ display: 'block' }}
         role="img"
         aria-label={
-          beforeCliff
-            ? "Before cliff — nothing has vested yet"
-            : `${vestedPct.toFixed(1)}% vested`
+          beforeCliff ? 'Before cliff — nothing has vested yet' : `${vestedPct.toFixed(1)}% vested`
         }
       >
         <defs>
@@ -98,14 +86,7 @@ export function VestingTimeline({
             height={6}
             patternTransform="rotate(45)"
           >
-            <line
-              x1={0}
-              y1={0}
-              x2={0}
-              y2={6}
-              stroke="var(--border-strong)"
-              strokeWidth={2}
-            />
+            <line x1={0} y1={0} x2={0} y2={6} stroke="var(--border-strong)" strokeWidth={2} />
           </pattern>
         </defs>
 
@@ -177,16 +158,12 @@ export function VestingTimeline({
       </svg>
 
       <div className="schedule-axis">
-        {cliff > 0n ? (
-          <span>cliff ({daysLabel(cliff)})</span>
-        ) : (
-          <span>start</span>
-        )}
+        {cliff > 0n ? <span>cliff ({daysLabel(cliff)})</span> : <span>start</span>}
         <span className="muted">
           {beforeCliff
-            ? "before cliff"
+            ? 'before cliff'
             : now >= endAt
-              ? "fully vested"
+              ? 'fully vested'
               : `${vestedPct.toFixed(1)}% vested`}
         </span>
         <span>end ({daysLabel(duration)})</span>

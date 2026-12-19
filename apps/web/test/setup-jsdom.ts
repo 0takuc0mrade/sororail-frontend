@@ -1,10 +1,10 @@
-import "@testing-library/jest-dom/vitest";
-import { afterEach, beforeEach, vi } from "vitest";
+import '@testing-library/jest-dom/vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 
 // ── matchMedia ────────────────────────────────────────────────────────────────
 // jsdom does not implement window.matchMedia. Stub it once so components that
 // read the system colour-scheme preference do not throw.
-Object.defineProperty(window, "matchMedia", {
+Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: vi.fn().mockImplementation((query: string) => ({
     matches: false,
@@ -22,14 +22,14 @@ Object.defineProperty(window, "matchMedia", {
 // navigator.clipboard is undefined in jsdom. Provide a writable mock so any
 // test can spy on writeText / readText without an Object.defineProperty dance.
 const clipboardWriteText = vi.fn().mockResolvedValue(undefined);
-const clipboardReadText  = vi.fn().mockResolvedValue("");
+const clipboardReadText = vi.fn().mockResolvedValue('');
 
-Object.defineProperty(navigator, "clipboard", {
+Object.defineProperty(navigator, 'clipboard', {
   writable: true,
   configurable: true,
   value: {
     writeText: clipboardWriteText,
-    readText:  clipboardReadText,
+    readText: clipboardReadText,
   },
 });
 

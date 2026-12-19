@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useAsyncAction } from "../src/hooks/useAsyncAction";
+import { useAsyncAction } from '../src/hooks/useAsyncAction';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -18,8 +18,8 @@ afterEach(() => {
   cleanup();
 });
 
-describe("useAsyncAction (#440)", () => {
-  it("is busy while running and exposes the result", async () => {
+describe('useAsyncAction (#440)', () => {
+  it('is busy while running and exposes the result', async () => {
     const d = deferred<string>();
     const { result } = renderHook(() => useAsyncAction(() => d.promise));
 
@@ -31,17 +31,21 @@ describe("useAsyncAction (#440)", () => {
     expect(result.current.busy).toBe(true);
 
     await act(async () => {
-      d.resolve("hash-1");
+      d.resolve('hash-1');
       await pending;
     });
-    expect(result.current).toMatchObject({ busy: false, error: null, result: "hash-1" });
+    expect(result.current).toMatchObject({ busy: false, error: null, result: 'hash-1' });
   });
 
-  it("stores a failure instead of rejecting", async () => {
-    const failure = new Error("rejected by wallet");
-    const { result } = renderHook(() => useAsyncAction(async () => { throw failure; }));
+  it('stores a failure instead of rejecting', async () => {
+    const failure = new Error('rejected by wallet');
+    const { result } = renderHook(() =>
+      useAsyncAction(async () => {
+        throw failure;
+      })
+    );
 
-    let returned: unknown = "unset";
+    let returned: unknown = 'unset';
     await act(async () => {
       returned = await result.current.run();
     });
@@ -49,7 +53,7 @@ describe("useAsyncAction (#440)", () => {
     expect(result.current).toMatchObject({ busy: false, error: failure, result: undefined });
   });
 
-  it("passes arguments through and keeps run stable across renders", async () => {
+  it('passes arguments through and keeps run stable across renders', async () => {
     const action = vi.fn(async (a: number, b: number) => a + b);
     const { result, rerender } = renderHook(() => useAsyncAction(action));
     const first = result.current.run;
@@ -63,7 +67,7 @@ describe("useAsyncAction (#440)", () => {
     expect(result.current.result).toBe(5);
   });
 
-  it("ignores an earlier call that finishes after a newer one", async () => {
+  it('ignores an earlier call that finishes after a newer one', async () => {
     const slow = deferred<string>();
     const fast = deferred<string>();
     const calls = [slow, fast];
@@ -76,19 +80,19 @@ describe("useAsyncAction (#440)", () => {
       b = result.current.run();
     });
     await act(async () => {
-      fast.resolve("new");
+      fast.resolve('new');
       await b;
     });
     await act(async () => {
-      slow.resolve("old");
+      slow.resolve('old');
       await a;
     });
-    expect(result.current.result).toBe("new");
+    expect(result.current.result).toBe('new');
   });
 
-  it("does not update state after unmounting mid-flight", async () => {
+  it('does not update state after unmounting mid-flight', async () => {
     const d = deferred<string>();
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { result, unmount } = renderHook(() => useAsyncAction(() => d.promise));
 
     let pending!: Promise<unknown>;
@@ -97,7 +101,7 @@ describe("useAsyncAction (#440)", () => {
     });
     const lastSeen = result.current;
     unmount();
-    d.resolve("late");
+    d.resolve('late');
     await pending;
 
     expect(lastSeen.busy).toBe(true);
@@ -105,8 +109,12 @@ describe("useAsyncAction (#440)", () => {
     errorSpy.mockRestore();
   });
 
-  it("reset clears the error", async () => {
-    const { result } = renderHook(() => useAsyncAction(async () => { throw new Error("x"); }));
+  it('reset clears the error', async () => {
+    const { result } = renderHook(() =>
+      useAsyncAction(async () => {
+        throw new Error('x');
+      })
+    );
     await act(async () => {
       await result.current.run();
     });

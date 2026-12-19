@@ -1,25 +1,19 @@
-"use client";
+'use client';
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from 'react';
 
-import { FREIGHTER_INSTALL_URL, hasWalletExtension } from "@/lib/walletExtension";
+import { FREIGHTER_INSTALL_URL, hasWalletExtension } from '@/lib/walletExtension';
 
 /** Why actions are unavailable while browsing without a wallet (#446). */
 export const READ_ONLY_REASON =
-  "Read-only: connect a wallet to sign. Viewing a position never needs one.";
+  'Read-only: connect a wallet to sign. Viewing a position never needs one.';
 
 /**
  * A row of position actions. Without a wallet every action inside is
  * disabled at once (a disabled fieldset disables all its controls) and the
  * reason is shown, while the figures above stay visible.
  */
-export function ActionRow({
-  readOnly,
-  children,
-}: {
-  readOnly: boolean;
-  children: ReactNode;
-}) {
+export function ActionRow({ readOnly, children }: { readOnly: boolean; children: ReactNode }) {
   return (
     <>
       {readOnly ? (
@@ -49,8 +43,8 @@ export function WalletMissingNotice() {
   useEffect(() => {
     const check = () => setMissing(!hasWalletExtension());
     check();
-    window.addEventListener("focus", check);
-    return () => window.removeEventListener("focus", check);
+    window.addEventListener('focus', check);
+    return () => window.removeEventListener('focus', check);
   }, []);
 
   if (!missing) return null;
@@ -58,16 +52,15 @@ export function WalletMissingNotice() {
     <div className="notice notice--warn" role="status">
       <div className="notice__title">No Stellar wallet found</div>
       <div>
-        This browser has no wallet extension, so it cannot sign transactions.
-        Install{" "}
+        This browser has no wallet extension, so it cannot sign transactions. Install{' '}
         <a href={FREIGHTER_INSTALL_URL} target="_blank" rel="noreferrer noopener">
           Freighter
-        </a>{" "}
+        </a>{' '}
         for Chrome, Brave, Edge or Firefox, then reload this page.
       </div>
       <div className="notice__detail">
-        Until then the app works read-only: positions you track still load from
-        the chain, and only the actions that need a signature are unavailable.
+        Until then the app works read-only: positions you track still load from the chain, and only
+        the actions that need a signature are unavailable.
       </div>
     </div>
   );

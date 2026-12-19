@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from 'react';
 
-import type { NetworkFeeState } from "@/lib/network-fee";
+import type { NetworkFeeState } from '@/lib/network-fee';
 
 /**
  * Estimates the network fee for one pending action (#399).
@@ -15,7 +15,7 @@ import type { NetworkFeeState } from "@/lib/network-fee";
 export function useNetworkFee(key: string, estimate: () => Promise<bigint>): NetworkFeeState {
   const [state, setState] = useState<{ key: string; fee: NetworkFeeState }>({
     key,
-    fee: { status: "loading" },
+    fee: { status: 'loading' },
   });
   const estimateRef = useRef(estimate);
 
@@ -25,22 +25,20 @@ export function useNetworkFee(key: string, estimate: () => Promise<bigint>): Net
 
   useEffect(() => {
     let current = true;
-    setState({ key, fee: { status: "loading" } });
-    estimateRef
-      .current()
-      .then(
-        (stroops) => {
-          if (current) setState({ key, fee: { status: "ready", stroops } });
-        },
-        () => {
-          if (current) setState({ key, fee: { status: "unavailable" } });
-        },
-      );
+    setState({ key, fee: { status: 'loading' } });
+    estimateRef.current().then(
+      (stroops) => {
+        if (current) setState({ key, fee: { status: 'ready', stroops } });
+      },
+      () => {
+        if (current) setState({ key, fee: { status: 'unavailable' } });
+      }
+    );
     return () => {
       current = false;
     };
   }, [key]);
 
   // A state left over from a previous key is still loading for this one.
-  return state.key === key ? state.fee : { status: "loading" };
+  return state.key === key ? state.fee : { status: 'loading' };
 }

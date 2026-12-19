@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   createContext,
@@ -10,7 +10,7 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
-} from "react";
+} from 'react';
 
 /**
  * Transient success and error notices (#396).
@@ -24,7 +24,7 @@ import {
  * decode it through `ContractError` first.
  */
 
-export type ToastVariant = "success" | "error";
+export type ToastVariant = 'success' | 'error';
 
 export interface ToastOptions {
   /** Milliseconds before auto-dismiss. Defaults: 5 s for success, 8 s for error. */
@@ -62,26 +62,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((current) => current.filter((item) => item.id !== id));
   }, []);
 
-  const add = useCallback(
-    (variant: ToastVariant, message: string, options?: ToastOptions) => {
-      lastId.current += 1;
-      const id = lastId.current;
-      const duration = options?.duration ?? DEFAULT_TOAST_DURATION[variant];
-      setToasts((current) =>
-        [...current, { id, variant, message, duration }].slice(-MAX_TOASTS),
-      );
-      return id;
-    },
-    [],
-  );
+  const add = useCallback((variant: ToastVariant, message: string, options?: ToastOptions) => {
+    lastId.current += 1;
+    const id = lastId.current;
+    const duration = options?.duration ?? DEFAULT_TOAST_DURATION[variant];
+    setToasts((current) => [...current, { id, variant, message, duration }].slice(-MAX_TOASTS));
+    return id;
+  }, []);
 
   const api = useMemo<ToastApi>(
     () => ({
-      success: (message, options) => add("success", message, options),
-      error: (message, options) => add("error", message, options),
+      success: (message, options) => add('success', message, options),
+      error: (message, options) => add('error', message, options),
       dismiss,
     }),
-    [add, dismiss],
+    [add, dismiss]
   );
 
   return (
@@ -96,13 +91,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function ToastView({
-  item,
-  onDismiss,
-}: {
-  item: ToastItem;
-  onDismiss: (id: number) => void;
-}) {
+function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) => void }) {
   // Hover and focus both pause the countdown, so a person reading or tabbing
   // to the close button is never cut off.
   const [hovered, setHovered] = useState(false);
@@ -121,7 +110,7 @@ function ToastView({
     };
   }, [paused, item.id, onDismiss]);
 
-  const isError = item.variant === "error";
+  const isError = item.variant === 'error';
 
   function handleBlur(event: FocusEvent<HTMLDivElement>) {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -130,7 +119,7 @@ function ToastView({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
+    if (event.key === 'Escape') {
       event.stopPropagation();
       onDismiss(item.id);
     }
@@ -138,9 +127,9 @@ function ToastView({
 
   return (
     <div
-      role={isError ? "alert" : "status"}
-      aria-live={isError ? "assertive" : "polite"}
-      className={isError ? "notice notice--error" : "notice notice--info"}
+      role={isError ? 'alert' : 'status'}
+      aria-live={isError ? 'assertive' : 'polite'}
+      className={isError ? 'notice notice--error' : 'notice notice--info'}
       style={toastStyle}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -157,20 +146,20 @@ function ToastView({
 }
 
 const regionStyle = {
-  position: "fixed",
-  right: "1rem",
-  bottom: "1rem",
+  position: 'fixed',
+  right: '1rem',
+  bottom: '1rem',
   zIndex: 1000,
-  display: "flex",
-  flexDirection: "column",
-  gap: "0.5rem",
-  maxWidth: "min(24rem, calc(100vw - 2rem))",
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '0.5rem',
+  maxWidth: 'min(24rem, calc(100vw - 2rem))',
 } as const;
 
 const toastStyle = {
-  display: "flex",
-  alignItems: "flex-start",
-  gap: "0.75rem",
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: '0.75rem',
   margin: 0,
-  boxShadow: "0 4px 16px rgba(0, 0, 0, 0.2)",
+  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)',
 } as const;

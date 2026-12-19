@@ -1,20 +1,20 @@
-"use client";
+'use client';
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from 'react';
 
-import { explorerTx } from "@/lib/network";
-import { useRpc } from "@/lib/rpc-provider";
+import { explorerTx } from '@/lib/network';
+import { useRpc } from '@/lib/rpc-provider';
 import {
   sessionActivity,
   type SessionActivityStore,
   type SessionTxStatus,
   type TxStatusSource,
-} from "@/lib/session-activity";
+} from '@/lib/session-activity';
 
 const STATUS_LABEL: Record<SessionTxStatus, string> = {
-  pending: "Pending",
-  confirmed: "Confirmed",
-  failed: "Failed",
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  failed: 'Failed',
 };
 
 /**
@@ -35,7 +35,7 @@ export function SessionActivityPanel({
   const rpc = useRpc();
   const server: TxStatusSource = source ?? rpc.server;
   const entries = useSyncExternalStore(store.subscribe, store.list, store.list);
-  const hasPendingHash = entries.some((entry) => entry.status === "pending" && entry.hash !== null);
+  const hasPendingHash = entries.some((entry) => entry.status === 'pending' && entry.hash !== null);
 
   useEffect(() => {
     if (!hasPendingHash) return;
@@ -53,19 +53,24 @@ export function SessionActivityPanel({
       {entries.length === 0 ? (
         <p className="muted">No transactions submitted in this session yet.</p>
       ) : (
-        <ul className="stack stack--tight" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        <ul className="stack stack--tight" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {entries.map((entry) => {
             const href = entry.hash ? explorerTx(entry.hash) : null;
             const short = entry.hash ? `${entry.hash.slice(0, 8)}…` : null;
             return (
               <li key={entry.id} className="row">
-                <span>{entry.label}</span>{" "}
-                <span data-status={entry.status}>{STATUS_LABEL[entry.status]}</span>{" "}
+                <span>{entry.label}</span>{' '}
+                <span data-status={entry.status}>{STATUS_LABEL[entry.status]}</span>{' '}
                 <time dateTime={new Date(entry.submittedAt).toISOString()}>
                   {new Date(entry.submittedAt).toLocaleTimeString()}
-                </time>{" "}
+                </time>{' '}
                 {short && href ? (
-                  <a href={href} target="_blank" rel="noopener noreferrer" title={entry.hash ?? undefined}>
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={entry.hash ?? undefined}
+                  >
                     {short}
                     <span className="sr-only"> (opens block explorer)</span>
                   </a>

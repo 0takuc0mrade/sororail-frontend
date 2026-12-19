@@ -1,6 +1,6 @@
-import { rpc } from "@stellar/stellar-sdk";
+import { rpc } from '@stellar/stellar-sdk';
 
-import { NETWORK_PASSPHRASE, RPC_URL } from "./network";
+import { NETWORK_PASSPHRASE, RPC_URL } from './network';
 
 /** What every generated contract client is constructed with. */
 export interface ContractClientOptions {
@@ -25,13 +25,13 @@ export interface Rpc {
 
 export function createRpc(
   rpcUrl: string = RPC_URL,
-  networkPassphrase: string = NETWORK_PASSPHRASE,
+  networkPassphrase: string = NETWORK_PASSPHRASE
 ): Rpc {
   return {
     rpcUrl,
     networkPassphrase,
     // A local quickstart node is plain http; the SDK refuses that unless asked.
-    server: new rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith("http://") }),
+    server: new rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith('http://') }),
     clientOptions: (contractId, publicKey) => ({
       contractId,
       rpcUrl,

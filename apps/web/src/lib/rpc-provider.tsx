@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 
-import { NETWORK_PASSPHRASE, RPC_URL } from "./network";
-import { createRpc, getDefaultRpc, type Rpc } from "./rpc";
+import { NETWORK_PASSPHRASE, RPC_URL } from './network';
+import { createRpc, getDefaultRpc, type Rpc } from './rpc';
 
 const RpcContext = createContext<Rpc | null>(null);
 
@@ -20,10 +20,7 @@ export function RpcProvider({
   rpcUrl?: string;
   networkPassphrase?: string;
 }) {
-  const value = useMemo(
-    () => createRpc(rpcUrl, networkPassphrase),
-    [rpcUrl, networkPassphrase],
-  );
+  const value = useMemo(() => createRpc(rpcUrl, networkPassphrase), [rpcUrl, networkPassphrase]);
   return <RpcContext.Provider value={value}>{children}</RpcContext.Provider>;
 }
 

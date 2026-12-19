@@ -1,13 +1,7 @@
-"use client";
+'use client';
 
 /** Live days / hours / minutes / seconds countdown to an escrow deadline. */
-export function EscrowCountdown({
-  deadline,
-  now,
-}: {
-  deadline: bigint;
-  now: bigint;
-}) {
+export function EscrowCountdown({ deadline, now }: { deadline: bigint; now: bigint }) {
   if (now >= deadline) {
     return (
       <div
@@ -33,11 +27,17 @@ export function EscrowCountdown({
       aria-label={`Deadline in ${days}d ${hours}h ${minutes}m ${seconds}s`}
     >
       <CountdownUnit value={days} label="days" />
-      <span className="escrow-countdown__sep" aria-hidden="true">:</span>
+      <span className="escrow-countdown__sep" aria-hidden="true">
+        :
+      </span>
       <CountdownUnit value={hours} label="hrs" />
-      <span className="escrow-countdown__sep" aria-hidden="true">:</span>
+      <span className="escrow-countdown__sep" aria-hidden="true">
+        :
+      </span>
       <CountdownUnit value={minutes} label="min" />
-      <span className="escrow-countdown__sep" aria-hidden="true">:</span>
+      <span className="escrow-countdown__sep" aria-hidden="true">
+        :
+      </span>
       <CountdownUnit value={seconds} label="sec" />
     </div>
   );
@@ -46,9 +46,7 @@ export function EscrowCountdown({
 function CountdownUnit({ value, label }: { value: number; label: string }) {
   return (
     <div className="escrow-countdown__unit">
-      <span className="escrow-countdown__digit">
-        {String(value).padStart(2, "0")}
-      </span>
+      <span className="escrow-countdown__digit">{String(value).padStart(2, '0')}</span>
       <span className="escrow-countdown__label">{label}</span>
     </div>
   );

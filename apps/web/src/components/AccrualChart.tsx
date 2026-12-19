@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { formatTokenAmount } from "@/lib/format";
+import { formatTokenAmount } from '@/lib/format';
 
 interface AccrualChartProps {
   start: bigint;
@@ -53,13 +53,13 @@ export function AccrualChart({
 
   return (
     <div>
-      <div className="label" style={{ marginBottom: "0.25rem" }}>
+      <div className="label" style={{ marginBottom: '0.25rem' }}>
         Accrual
       </div>
       <svg
         viewBox={`0 0 ${W} ${H + AXIS_H}`}
         width="100%"
-        style={{ display: "block" }}
+        style={{ display: 'block' }}
         role="img"
         aria-label={`Accrual chart: ${formatTokenAmount(accrued)} of ${formatTokenAmount(deposited)} XLM accrued`}
       >

@@ -1,13 +1,13 @@
-"use client";
+'use client';
 
-import { useState } from "react";
+import { useState } from 'react';
 
 import {
   addAddressBookEntry,
   MAX_LABEL_LENGTH,
   removeAddressBookEntry,
   type AddressBookEntry,
-} from "@/lib/addressBook";
+} from '@/lib/addressBook';
 
 export function AddressBook({
   entries,
@@ -16,16 +16,16 @@ export function AddressBook({
   entries: AddressBookEntry[];
   onChange: (entries: AddressBookEntry[]) => void;
 }) {
-  const [address, setAddress] = useState("");
-  const [label, setLabel] = useState("");
+  const [address, setAddress] = useState('');
+  const [label, setLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   return (
     <div className="card stack stack--tight">
       <h2 id="address-book-heading">Address book</h2>
       <p className="small muted m-0">
-        Label recipients to recognise them in the payroll list. Labels are kept
-        in this session only and are cleared when the page is reloaded.
+        Label recipients to recognise them in the payroll list. Labels are kept in this session only
+        and are cleared when the page is reloaded.
       </p>
       <form
         className="stack stack--tight"
@@ -38,8 +38,8 @@ export function AddressBook({
           }
           setError(null);
           onChange(result.entries);
-          setAddress("");
-          setLabel("");
+          setAddress('');
+          setLabel('');
         }}
       >
         <label htmlFor="address-book-address">Account address</label>
@@ -75,8 +75,7 @@ export function AddressBook({
         <ul className="stack stack--tight" aria-labelledby="address-book-heading">
           {entries.map((entry) => (
             <li key={entry.address}>
-              <span>{entry.label}</span>{" "}
-              <code className="small">{entry.address}</code>{" "}
+              <span>{entry.label}</span> <code className="small">{entry.address}</code>{' '}
               <button
                 type="button"
                 className="button"

@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { useState } from "react";
+import { useState } from 'react';
 
 /**
  * Copies `text` to the clipboard.
@@ -9,7 +9,7 @@ import { useState } from "react";
  * an intrusive alert. Clipboard errors are silently swallowed so the caller
  * stays functional even when the Clipboard API is unavailable.
  */
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -27,13 +27,13 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
       <button
         type="button"
         className="button--quiet"
-        aria-label={copied ? "Copied to clipboard" : label}
+        aria-label={copied ? 'Copied to clipboard' : label}
         onClick={() => void copy()}
       >
-        {copied ? "✓" : "Copy"}
+        {copied ? '✓' : 'Copy'}
       </button>
       <span className="sr-only" role="status" aria-live="polite">
-        {copied ? "Copied to clipboard" : ""}
+        {copied ? 'Copied to clipboard' : ''}
       </span>
     </>
   );

@@ -1,14 +1,14 @@
-import type { Position } from "../src/lib/positions";
+import type { Position } from '../src/lib/positions';
 
-export const POSITION_ADDRESS = "CABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUV";
+export const POSITION_ADDRESS = 'CABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUV';
 
 export function makePosition(overrides: Partial<Position> = {}): Position {
   return {
-    kind: "stream",
+    kind: 'stream',
     contractId: POSITION_ADDRESS,
-    label: "Test stream",
+    label: 'Test stream',
     addedAt: 1_700_000_000,
-    network: "https://soroban-testnet.stellar.org",
+    network: 'https://soroban-testnet.stellar.org',
     ...overrides,
   };
 }

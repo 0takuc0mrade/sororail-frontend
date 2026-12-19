@@ -6,7 +6,7 @@
  * polite live-region announcement so assistive tech knows something is
  * loading instead of seeing nothing update.
  */
-export function CardSkeleton({ label = "Reading from the chain…" }: { label?: string }) {
+export function CardSkeleton({ label = 'Reading from the chain…' }: { label?: string }) {
   return (
     <div className="stack stack--tight" aria-busy="true" role="status">
       <span className="sr-only">{label}</span>

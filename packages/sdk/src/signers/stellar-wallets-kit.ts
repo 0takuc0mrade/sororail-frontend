@@ -1,5 +1,5 @@
-import type { Signer } from "./index.js";
-import { SigningError } from "./index.js";
+import type { Signer } from './index.js';
+import { SigningError } from './index.js';
 
 /**
  * The minimal slice of `@creit.tech/stellar-wallets-kit` this adapter uses.
@@ -11,7 +11,7 @@ export interface StellarWalletsKitApi {
   getAddress(params?: { id?: string }): Promise<{ address: string }>;
   signTransaction(
     xdr: string,
-    params: { address: string; networkPassphrase: string },
+    params: { address: string; networkPassphrase: string }
   ): Promise<{ signedTxXdr: string }>;
 }
 
@@ -57,24 +57,21 @@ export class StellarWalletsKitSigner implements Signer {
       address = result.address;
     } catch (cause) {
       throw new SigningError(
-        "StellarWalletsKit could not read an address. Make sure a wallet is selected and connected.",
-        { cause },
+        'StellarWalletsKit could not read an address. Make sure a wallet is selected and connected.',
+        { cause }
       );
     }
 
     if (!address) {
       throw new SigningError(
-        "StellarWalletsKit returned an empty address. Make sure a wallet is selected and unlocked.",
+        'StellarWalletsKit returned an empty address. Make sure a wallet is selected and unlocked.'
       );
     }
 
     return new StellarWalletsKitSigner(kit, address);
   }
 
-  async signTransaction(
-    xdr: string,
-    options: { networkPassphrase: string },
-  ): Promise<string> {
+  async signTransaction(xdr: string, options: { networkPassphrase: string }): Promise<string> {
     let result: { signedTxXdr: string };
     try {
       result = await this.#kit.signTransaction(xdr, {
@@ -83,14 +80,14 @@ export class StellarWalletsKitSigner implements Signer {
       });
     } catch (cause) {
       throw new SigningError(
-        "StellarWalletsKit did not sign the transaction. The user may have declined.",
-        { cause },
+        'StellarWalletsKit did not sign the transaction. The user may have declined.',
+        { cause }
       );
     }
 
     if (!result.signedTxXdr) {
       throw new SigningError(
-        "StellarWalletsKit returned an empty signed envelope. The wallet may have cancelled.",
+        'StellarWalletsKit returned an empty signed envelope. The wallet may have cancelled.'
       );
     }
 

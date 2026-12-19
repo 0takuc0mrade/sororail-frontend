@@ -1,6 +1,6 @@
-import { useContext } from "react";
+import { useContext } from 'react';
 
-import { ToastContext, type ToastApi } from "@/components/ToastProvider";
+import { ToastContext, type ToastApi } from '@/components/ToastProvider';
 
 /**
  * Access to the toast queue. Must be called under `<ToastProvider>`, which the
@@ -8,6 +8,6 @@ import { ToastContext, type ToastApi } from "@/components/ToastProvider";
  */
 export function useToast(): ToastApi {
   const api = useContext(ToastContext);
-  if (!api) throw new Error("useToast must be used inside <ToastProvider>.");
+  if (!api) throw new Error('useToast must be used inside <ToastProvider>.');
   return api;
 }

@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useWallet, WalletProvider } from "../src/lib/wallet";
+import { useWallet, WalletProvider } from '../src/lib/wallet';
 
 /**
  * Reconnect-on-load (#436). A wallet that was connected before reconnects
  * silently when the app loads; one the user explicitly disconnected stays
  * disconnected across reloads. Freighter is mocked through @sororail/sdk.
  */
-const PUBLIC_KEY = "GABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUVWX";
-const DISCONNECTED_KEY = "sororail:wallet-disconnected";
+const PUBLIC_KEY = 'GABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUVWX';
+const DISCONNECTED_KEY = 'sororail:wallet-disconnected';
 
 const mockSigner = {
   publicKey: PUBLIC_KEY,
@@ -19,7 +19,7 @@ const mockSigner = {
 };
 const mockFreighterConnect = vi.fn();
 
-vi.mock("@sororail/sdk", () => ({
+vi.mock('@sororail/sdk', () => ({
   FreighterSigner: { connect: mockFreighterConnect },
   SigningError: class SigningError extends Error {},
   NetworkMismatchError: class NetworkMismatchError extends Error {},
@@ -34,7 +34,7 @@ function renderWallet() {
   render(
     <WalletProvider>
       <Consumer />
-    </WalletProvider>,
+    </WalletProvider>
   );
   return () => captured!;
 }
@@ -57,8 +57,8 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("wallet reconnect on load (#436)", () => {
-  it("silently restores a previously connected wallet without the user clicking Connect", async () => {
+describe('wallet reconnect on load (#436)', () => {
+  it('silently restores a previously connected wallet without the user clicking Connect', async () => {
     const getState = renderWallet();
 
     await waitFor(() => expect(getState().address).toBe(PUBLIC_KEY));
@@ -67,13 +67,13 @@ describe("wallet reconnect on load (#436)", () => {
     expect(getState().connecting).toBe(false);
   });
 
-  it("does not reconnect after an explicit disconnect, including on the next load", async () => {
+  it('does not reconnect after an explicit disconnect, including on the next load', async () => {
     const first = renderWallet();
     await waitFor(() => expect(first().address).toBe(PUBLIC_KEY));
 
     act(() => first().disconnect());
     expect(first().address).toBeNull();
-    expect(window.localStorage.getItem(DISCONNECTED_KEY)).toBe("1");
+    expect(window.localStorage.getItem(DISCONNECTED_KEY)).toBe('1');
 
     // A reload: a fresh provider reading the persisted choice.
     cleanup();

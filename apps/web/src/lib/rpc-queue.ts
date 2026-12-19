@@ -31,14 +31,15 @@ function isRateLimitError(error: unknown): boolean {
     // Stellar SDK wraps HTTP errors; look for a 429 status in the message or a
     // dedicated property that some SDK versions expose.
     const msg = error.message.toLowerCase();
-    if (msg.includes("429") || msg.includes("too many requests") || msg.includes("rate limit")) {
+    if (msg.includes('429') || msg.includes('too many requests') || msg.includes('rate limit')) {
       return true;
     }
   }
   // Some SDK versions attach a numeric `status` or `code` field.
-  if (typeof error === "object" && error !== null) {
-    const status = (error as Record<string, unknown>).status ?? (error as Record<string, unknown>).code;
-    if (status === 429 || status === "429") return true;
+  if (typeof error === 'object' && error !== null) {
+    const status =
+      (error as Record<string, unknown>).status ?? (error as Record<string, unknown>).code;
+    if (status === 429 || status === '429') return true;
   }
   return false;
 }

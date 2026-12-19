@@ -1,25 +1,25 @@
-"use client";
+'use client';
 
-import { SigningError, VestingClient } from "@sororail/sdk";
-import { useCallback, useEffect, useState } from "react";
+import { SigningError, VestingClient } from '@sororail/sdk';
+import { useCallback, useEffect, useState } from 'react';
 
-import { Confirm } from "@/components/Confirm";
-import { ErrorNotice, SuccessNotice } from "@/components/Feedback";
-import { Address, Money } from "@/components/Money";
-import { usePositionPolling } from "@/components/PositionRegistry";
-import { PositionDetails, PositionRefresh } from "@/components/PositionCardTools";
-import { Figure, PositionCardShell } from "@/components/PositionCardShell";
-import { ActionRow } from "@/components/ReadOnly";
-import { Schedule } from "@/components/Schedule";
-import { VestingTimeline } from "@/components/VestingTimeline";
-import { useAsyncAction } from "@/hooks/useAsyncAction";
-import { usePositionCard } from "@/hooks/usePositionCard";
-import { useTokenMetadata } from "@/hooks/useTokenMetadata";
-import { grantStatus, type PositionStatus } from "@/lib/position-status";
-import type { Position } from "@/lib/positions";
-import { useWallet } from "@/lib/wallet";
-import { trackSubmit } from "@/lib/session-activity";
-import { NATIVE_TOKEN } from "@/lib/network";
+import { Confirm } from '@/components/Confirm';
+import { ErrorNotice, SuccessNotice } from '@/components/Feedback';
+import { Address, Money } from '@/components/Money';
+import { usePositionPolling } from '@/components/PositionRegistry';
+import { PositionDetails, PositionRefresh } from '@/components/PositionCardTools';
+import { Figure, PositionCardShell } from '@/components/PositionCardShell';
+import { ActionRow } from '@/components/ReadOnly';
+import { Schedule } from '@/components/Schedule';
+import { VestingTimeline } from '@/components/VestingTimeline';
+import { useAsyncAction } from '@/hooks/useAsyncAction';
+import { usePositionCard } from '@/hooks/usePositionCard';
+import { useTokenMetadata } from '@/hooks/useTokenMetadata';
+import { grantStatus, type PositionStatus } from '@/lib/position-status';
+import type { Position } from '@/lib/positions';
+import { useWallet } from '@/lib/wallet';
+import { trackSubmit } from '@/lib/session-activity';
+import { NATIVE_TOKEN } from '@/lib/network';
 
 /** One tracked vesting grant: schedule, balances and its actions (moved from `vesting/page.tsx`, #439). */
 export function GrantCard({
@@ -33,11 +33,19 @@ export function GrantCard({
 }) {
   const { address, signer } = useWallet();
   const [claimable, setClaimable] = useState<bigint | null>(null);
-  const [pending, setPending] = useState<"claim" | "revoke" | null>(null);
+  const [pending, setPending] = useState<'claim' | 'revoke' | null>(null);
   const [done, setDone] = useState<{ text: string; hash: string } | null>(null);
   const [now, setNow] = useState<bigint>(() => BigInt(Math.floor(Date.now() / 1000)));
 
-  const { data: grant, loadError, client, refresh, isLoading, isRefreshing, lastUpdatedAt } = usePositionCard(
+  const {
+    data: grant,
+    loadError,
+    client,
+    refresh,
+    isLoading,
+    isRefreshing,
+    lastUpdatedAt,
+  } = usePositionCard(
     VestingClient,
     position,
     address,
@@ -48,13 +56,13 @@ export function GrantCard({
         setClaimable(amount);
       } catch (error) {
         if (isCurrent && !isCurrent()) return;
-        console.error("Failed to read claimable", error);
+        console.error('Failed to read claimable', error);
         setClaimable(null);
       }
-    }, []),
+    }, [])
   );
   const tokenMetadata = useTokenMetadata(
-    grant && grant.token !== NATIVE_TOKEN ? grant.token : undefined,
+    grant && grant.token !== NATIVE_TOKEN ? grant.token : undefined
   );
 
   useEffect(() => {
@@ -68,10 +76,7 @@ export function GrantCard({
   }, [status, onStatus, position.contractId]);
 
   useEffect(() => {
-    const id = setInterval(
-      () => setNow(BigInt(Math.floor(Date.now() / 1000))),
-      1_000,
-    );
+    const id = setInterval(() => setNow(BigInt(Math.floor(Date.now() / 1000))), 1_000);
     return () => clearInterval(id);
   }, []);
 
@@ -80,20 +85,20 @@ export function GrantCard({
     busy,
     error: actionError,
     reset: clearActionError,
-  } = useAsyncAction(async (action: "claim" | "revoke") => {
+  } = useAsyncAction(async (action: 'claim' | 'revoke') => {
     if (!signer) {
-      throw new SigningError("Wallet disconnected. Reconnect to continue.");
+      throw new SigningError('Wallet disconnected. Reconnect to continue.');
     }
-    const call = action === "claim" ? await client.claim() : await client.revoke();
+    const call = action === 'claim' ? await client.claim() : await client.revoke();
     const sent = await trackSubmit(
-      action === "claim" ? "Claim vested tokens" : "Revoke grant",
-      () => call.signAndSend(signer),
+      action === 'claim' ? 'Claim vested tokens' : 'Revoke grant',
+      () => call.signAndSend(signer)
     );
     setDone({
       text:
-        action === "claim"
-          ? "Claimed vested tokens."
-          : "Grant revoked. The vested portion stays claimable.",
+        action === 'claim'
+          ? 'Claimed vested tokens.'
+          : 'Grant revoked. The vested portion stays claimable.',
       hash: sent.hash,
     });
     setPending(null);
@@ -119,14 +124,16 @@ export function GrantCard({
         const beforeCliff = now < cliffAt;
         const isCustomToken = g.token !== NATIVE_TOKEN;
         const decimals =
-          isCustomToken && tokenMetadata.status === "ready"
-            ? tokenMetadata.metadata.decimals
-            : 7;
+          isCustomToken && tokenMetadata.status === 'ready' ? tokenMetadata.metadata.decimals : 7;
         const claimHintId = `grant-claim-hint-${position.contractId}`;
         const revokeHintId = `grant-revoke-hint-${position.contractId}`;
         return (
           <>
-            <PositionRefresh onRefresh={refresh} isRefreshing={isRefreshing} lastUpdatedAt={lastUpdatedAt} />
+            <PositionRefresh
+              onRefresh={refresh}
+              isRefreshing={isRefreshing}
+              lastUpdatedAt={lastUpdatedAt}
+            />
             <PositionDetails kind="vesting" data={g} />
 
             <div className="row">
@@ -139,9 +146,7 @@ export function GrantCard({
               ) : (
                 <span className="pill pill--active">Vesting</span>
               )}
-              {g.revocable && !g.revokedAt ? (
-                <span className="pill">Revocable</span>
-              ) : null}
+              {g.revocable && !g.revokedAt ? <span className="pill">Revocable</span> : null}
               {isBeneficiary ? <span className="pill">You receive</span> : null}
               {isGrantor ? <span className="pill">You granted</span> : null}
             </div>
@@ -151,8 +156,8 @@ export function GrantCard({
               end={endAt}
               now={now}
               marks={[
-                { at: cliffAt, label: "cliff" },
-                ...(g.revokedAt ? [{ at: g.revokedAt, label: "revoked" }] : []),
+                { at: cliffAt, label: 'cliff' },
+                ...(g.revokedAt ? [{ at: g.revokedAt, label: 'revoked' }] : []),
               ]}
             />
 
@@ -166,10 +171,19 @@ export function GrantCard({
 
             <div className="grid">
               <Figure label="Total granted">
-                <Money value={g.total} decimals={decimals} token={isCustomToken ? g.token : undefined} />
+                <Money
+                  value={g.total}
+                  decimals={decimals}
+                  token={isCustomToken ? g.token : undefined}
+                />
               </Figure>
               <Figure label="Claimed">
-                <Money value={g.claimed} direction="outgoing" decimals={decimals} token={isCustomToken ? g.token : undefined} />
+                <Money
+                  value={g.claimed}
+                  direction="outgoing"
+                  decimals={decimals}
+                  token={isCustomToken ? g.token : undefined}
+                />
               </Figure>
               <Figure label="Claimable now">
                 {claimable === null ? (
@@ -185,7 +199,11 @@ export function GrantCard({
                 )}
               </Figure>
               <Figure label="Returned to grantor">
-                <Money value={g.returned} decimals={decimals} token={isCustomToken ? g.token : undefined} />
+                <Money
+                  value={g.returned}
+                  decimals={decimals}
+                  token={isCustomToken ? g.token : undefined}
+                />
               </Figure>
             </div>
 
@@ -209,7 +227,7 @@ export function GrantCard({
                   disabled={!isBeneficiary || !claimable || claimable <= 0n}
                   aria-disabled={!isBeneficiary || !claimable || claimable <= 0n}
                   aria-describedby={!isBeneficiary || beforeCliff ? claimHintId : undefined}
-                  onClick={() => setPending("claim")}
+                  onClick={() => setPending('claim')}
                 >
                   Claim
                 </button>
@@ -218,40 +236,48 @@ export function GrantCard({
                   className="button--danger"
                   disabled={!isGrantor || !g.revocable || Boolean(g.revokedAt)}
                   aria-disabled={!isGrantor || !g.revocable || Boolean(g.revokedAt)}
-                  aria-describedby={!isGrantor || !g.revocable || g.revokedAt ? revokeHintId : undefined}
-                  onClick={() => setPending("revoke")}
+                  aria-describedby={
+                    !isGrantor || !g.revocable || g.revokedAt ? revokeHintId : undefined
+                  }
+                  onClick={() => setPending('revoke')}
                 >
                   Revoke
                 </button>
               </ActionRow>
               {(!isBeneficiary || beforeCliff) && (
                 <div id={claimHintId} className="small muted">
-                  {!isBeneficiary && "Only the beneficiary can claim."}
-                  {isBeneficiary && beforeCliff && "Nothing vests until the cliff."}
+                  {!isBeneficiary && 'Only the beneficiary can claim.'}
+                  {isBeneficiary && beforeCliff && 'Nothing vests until the cliff.'}
                 </div>
               )}
               {(!isGrantor || !g.revocable || g.revokedAt) && (
                 <div id={revokeHintId} className="small muted">
-                  {!isGrantor && !g.revocable && !g.revokedAt && "Only the grantor can revoke, and this grant was created as non-revocable."}
-                  {!isGrantor && g.revocable && !g.revokedAt && "Only the grantor can revoke."}
-                  {!g.revocable && isGrantor && !g.revokedAt && "This grant was created as non-revocable."}
-                  {g.revokedAt && "This grant has been revoked."}
+                  {!isGrantor &&
+                    !g.revocable &&
+                    !g.revokedAt &&
+                    'Only the grantor can revoke, and this grant was created as non-revocable.'}
+                  {!isGrantor && g.revocable && !g.revokedAt && 'Only the grantor can revoke.'}
+                  {!g.revocable &&
+                    isGrantor &&
+                    !g.revokedAt &&
+                    'This grant was created as non-revocable.'}
+                  {g.revokedAt && 'This grant has been revoked.'}
                 </div>
               )}
             </div>
 
-            {pending === "claim" && claimable !== null ? (
+            {pending === 'claim' && claimable !== null ? (
               <Confirm
                 title="Claim vested tokens"
                 lines={[
-                  { label: "To", value: <Address value={g.beneficiary} /> },
-                  { label: "Amount", value: <Money value={claimable} approximate /> },
+                  { label: 'To', value: <Address value={g.beneficiary} /> },
+                  { label: 'Amount', value: <Money value={claimable} approximate /> },
                 ]}
                 irreversible="The transfer settles on chain and cannot be reversed. The exact amount may be slightly higher than shown, because vesting continues until the transaction lands."
                 confirmLabel="Claim"
                 busy={busy}
                 error={actionError ? <ErrorNotice error={actionError} /> : null}
-                onConfirm={() => void run("claim")}
+                onConfirm={() => void run('claim')}
                 onCancel={() => {
                   setPending(null);
                   clearActionError();
@@ -259,28 +285,35 @@ export function GrantCard({
               />
             ) : null}
 
-            {pending === "revoke" ? (
+            {pending === 'revoke' ? (
               <Confirm
                 title="Revoke this grant"
                 danger
                 lines={[
                   {
-                    label: "Returns to you",
-                    value: <Money value={g.total - g.claimed - (claimable ?? 0n) > 0n
-                      ? g.total - g.claimed - (claimable ?? 0n)
-                      : 0n} approximate />,
+                    label: 'Returns to you',
+                    value: (
+                      <Money
+                        value={
+                          g.total - g.claimed - (claimable ?? 0n) > 0n
+                            ? g.total - g.claimed - (claimable ?? 0n)
+                            : 0n
+                        }
+                        approximate
+                      />
+                    ),
                   },
                   {
-                    label: "Stays claimable by beneficiary",
-                    value: claimable ? <Money value={claimable} approximate /> : "—",
+                    label: 'Stays claimable by beneficiary',
+                    value: claimable ? <Money value={claimable} approximate /> : '—',
                   },
-                  { label: "Beneficiary", value: <Address value={g.beneficiary} /> },
+                  { label: 'Beneficiary', value: <Address value={g.beneficiary} /> },
                 ]}
                 irreversible="Vesting stops permanently and the grant cannot be restarted. Whatever has already vested stays in the contract and remains claimable by the beneficiary — only the unvested remainder comes back to you."
                 confirmLabel="Revoke grant"
                 busy={busy}
                 error={actionError ? <ErrorNotice error={actionError} /> : null}
-                onConfirm={() => void run("revoke")}
+                onConfirm={() => void run('revoke')}
                 onCancel={() => {
                   setPending(null);
                   clearActionError();

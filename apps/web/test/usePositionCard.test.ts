@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { usePositionCard } from "../src/hooks/usePositionCard";
-import { RPC_URL } from "../src/lib/network";
-import type { Position } from "../src/lib/positions";
+import { usePositionCard } from '../src/hooks/usePositionCard';
+import { RPC_URL } from '../src/lib/network';
+import type { Position } from '../src/lib/positions';
 
-const ADDRESS = "GCKFBEIYTKP5RDBQMUQ5G5NB5Z7F6T5XHKXVZX4MKZVNQPRJVKQKJT3L";
+const ADDRESS = 'GCKFBEIYTKP5RDBQMUQ5G5NB5Z7F6T5XHKXVZX4MKZVNQPRJVKQKJT3L';
 
 const position: Position = {
-  kind: "stream",
-  contractId: "CA" + "A".repeat(54),
-  label: "Test stream",
+  kind: 'stream',
+  contractId: 'CA' + 'A'.repeat(54),
+  label: 'Test stream',
   addedAt: Date.now(),
   network: RPC_URL,
 };
@@ -41,14 +41,12 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("usePositionCard", () => {
-  it("reads the position from the chain and stops loading", async () => {
+describe('usePositionCard', () => {
+  it('reads the position from the chain and stops loading', async () => {
     const get = vi.fn(async () => ({ value: 42n }));
     const { Client } = makeClient(get);
 
-    const { result } = renderHook(() =>
-      usePositionCard(Client, position, ADDRESS),
-    );
+    const { result } = renderHook(() => usePositionCard(Client, position, ADDRESS));
 
     expect(result.current.isLoading).toBe(true);
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -71,54 +69,43 @@ describe("usePositionCard", () => {
     });
   });
 
-  it("omits the public key when no wallet is connected", async () => {
+  it('omits the public key when no wallet is connected', async () => {
     const get = vi.fn(async () => null);
     const { Client, created } = makeClient(get);
 
     renderHook(() => usePositionCard(Client, position, null));
 
-    expect(created[0]).not.toHaveProperty("publicKey");
+    expect(created[0]).not.toHaveProperty('publicKey');
     await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
   });
 
-  it("reads from the chain without a wallet (read-only, #446)", async () => {
+  it('reads from the chain without a wallet (read-only, #446)', async () => {
     const get = vi.fn(async () => ({ value: 1n }));
     const { Client } = makeClient(get);
 
-    const { result } = renderHook(() =>
-      usePositionCard(Client, position, null),
-    );
+    const { result } = renderHook(() => usePositionCard(Client, position, null));
 
     await waitFor(() => expect(result.current.data).toEqual({ value: 1n }));
     expect(result.current.isLoading).toBe(false);
     expect(result.current.loadError).toBeNull();
   });
 
-  it("skips a position that belongs to a different network", () => {
+  it('skips a position that belongs to a different network', () => {
     const get = vi.fn(async () => null);
     const { Client } = makeClient(get);
 
     renderHook(() =>
-      usePositionCard(
-        Client,
-        { ...position, network: "https://other.example" },
-        ADDRESS,
-      ),
+      usePositionCard(Client, { ...position, network: 'https://other.example' }, ADDRESS)
     );
 
     expect(get).not.toHaveBeenCalled();
   });
 
-  it("re-reads the position when refresh is called", async () => {
-    const get = vi
-      .fn()
-      .mockResolvedValueOnce({ value: 1n })
-      .mockResolvedValueOnce({ value: 2n });
+  it('re-reads the position when refresh is called', async () => {
+    const get = vi.fn().mockResolvedValueOnce({ value: 1n }).mockResolvedValueOnce({ value: 2n });
     const { Client } = makeClient(get);
 
-    const { result } = renderHook(() =>
-      usePositionCard(Client, position, ADDRESS),
-    );
+    const { result } = renderHook(() => usePositionCard(Client, position, ADDRESS));
     await waitFor(() => expect(result.current.data).toEqual({ value: 1n }));
 
     await act(async () => {
@@ -129,12 +116,10 @@ describe("usePositionCard", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  it("invokes onRefresh with the client once the data has loaded", async () => {
+  it('invokes onRefresh with the client once the data has loaded', async () => {
     const get = vi.fn(async () => ({ value: 1n }));
     const { Client } = makeClient(get);
-    const onRefresh = vi.fn(
-      async (_client: unknown, _isCurrent: () => boolean) => {},
-    );
+    const onRefresh = vi.fn(async (_client: unknown, _isCurrent: () => boolean) => {});
 
     renderHook(() => usePositionCard(Client, position, ADDRESS, onRefresh));
 
@@ -143,16 +128,12 @@ describe("usePositionCard", () => {
     expect(onRefresh.mock.calls[0]?.[1]).toBeInstanceOf(Function);
   });
 
-  it("ignores a stale response from an earlier request", async () => {
+  it('ignores a stale response from an earlier request', async () => {
     const pending: Array<(value: unknown) => void> = [];
-    const get = vi.fn(
-      () => new Promise<unknown>((resolve) => pending.push(resolve)),
-    );
+    const get = vi.fn(() => new Promise<unknown>((resolve) => pending.push(resolve)));
     const { Client } = makeClient(get);
 
-    const { result } = renderHook(() =>
-      usePositionCard(Client, position, ADDRESS),
-    );
+    const { result } = renderHook(() => usePositionCard(Client, position, ADDRESS));
     await waitFor(() => expect(pending).toHaveLength(1));
 
     let second: Promise<void> | undefined;
@@ -162,54 +143,50 @@ describe("usePositionCard", () => {
     await waitFor(() => expect(pending).toHaveLength(2));
 
     await act(async () => {
-      pending[1]!("second");
+      pending[1]!('second');
     });
-    await waitFor(() => expect(result.current.data).toBe("second"));
+    await waitFor(() => expect(result.current.data).toBe('second'));
 
     await act(async () => {
-      pending[0]!("first");
+      pending[0]!('first');
     });
-    expect(result.current.data).toBe("second");
+    expect(result.current.data).toBe('second');
 
     await second;
   });
 });
 
-describe("usePositionCard error state", () => {
-  it("exposes the failure and stops loading when the read rejects", async () => {
-    const failure = new Error("RPC unavailable");
+describe('usePositionCard error state', () => {
+  it('exposes the failure and stops loading when the read rejects', async () => {
+    const failure = new Error('RPC unavailable');
     const get = vi.fn(async () => {
       throw failure;
     });
     const { Client } = makeClient(get);
 
-    const { result } = renderHook(() =>
-      usePositionCard(Client, position, ADDRESS),
-    );
+    const { result } = renderHook(() => usePositionCard(Client, position, ADDRESS));
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.loadError).toBe(failure);
     expect(result.current.data).toBeNull();
   });
 
-  it("does not run onRefresh when the read fails", async () => {
+  it('does not run onRefresh when the read fails', async () => {
     const get = vi.fn(async () => {
-      throw new Error("boom");
+      throw new Error('boom');
     });
     const { Client } = makeClient(get);
     const onRefresh = vi.fn(async () => {});
 
-    const { result } = renderHook(() =>
-      usePositionCard(Client, position, ADDRESS, onRefresh),
-    );
+    const { result } = renderHook(() => usePositionCard(Client, position, ADDRESS, onRefresh));
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.loadError).toBeInstanceOf(Error);
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
-  it("clears a previous error once a later refresh succeeds", async () => {
-    const failure = new Error("RPC unavailable");
+  it('clears a previous error once a later refresh succeeds', async () => {
+    const failure = new Error('RPC unavailable');
     let shouldFail = true;
     const get = vi.fn(async () => {
       if (shouldFail) throw failure;
@@ -217,9 +194,7 @@ describe("usePositionCard error state", () => {
     });
     const { Client } = makeClient(get);
 
-    const { result } = renderHook(() =>
-      usePositionCard(Client, position, ADDRESS),
-    );
+    const { result } = renderHook(() => usePositionCard(Client, position, ADDRESS));
     await waitFor(() => expect(result.current.loadError).toBe(failure));
 
     shouldFail = false;
@@ -231,16 +206,14 @@ describe("usePositionCard error state", () => {
     expect(result.current.data).toEqual({ value: 7n });
   });
 
-  it("keeps reporting the failure when a retry also fails", async () => {
-    const failure = new Error("RPC unavailable");
+  it('keeps reporting the failure when a retry also fails', async () => {
+    const failure = new Error('RPC unavailable');
     const get = vi.fn(async () => {
       throw failure;
     });
     const { Client } = makeClient(get);
 
-    const { result } = renderHook(() =>
-      usePositionCard(Client, position, ADDRESS),
-    );
+    const { result } = renderHook(() => usePositionCard(Client, position, ADDRESS));
     await waitFor(() => expect(result.current.loadError).toBe(failure));
 
     await act(async () => {
@@ -252,8 +225,8 @@ describe("usePositionCard error state", () => {
   });
 });
 
-describe("usePositionCard client memoisation (#442)", () => {
-  it("keeps the same client across re-renders with the same contract, signer and network", async () => {
+describe('usePositionCard client memoisation (#442)', () => {
+  it('keeps the same client across re-renders with the same contract, signer and network', async () => {
     const get = vi.fn(async () => null);
     const { Client, created } = makeClient(get);
     let renders = 0;
@@ -272,14 +245,14 @@ describe("usePositionCard client memoisation (#442)", () => {
     expect(created).toHaveLength(1);
   });
 
-  it("builds a new client when the signer changes", async () => {
+  it('builds a new client when the signer changes', async () => {
     const get = vi.fn(async () => null);
     const { Client, created } = makeClient(get);
-    const OTHER = "GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI";
+    const OTHER = 'GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI';
 
     const { result, rerender } = renderHook(
       ({ address }: { address: string }) => usePositionCard(Client, position, address),
-      { initialProps: { address: ADDRESS } },
+      { initialProps: { address: ADDRESS } }
     );
     const first = result.current.client;
     rerender({ address: OTHER });

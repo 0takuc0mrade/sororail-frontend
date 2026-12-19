@@ -1,6 +1,6 @@
-import { ErrorNotice } from "./Feedback";
-import { PositionHeader } from "./PositionRegistry";
-import type { Position } from "@/lib/positions";
+import { ErrorNotice } from './Feedback';
+import { PositionHeader } from './PositionRegistry';
+import type { Position } from '@/lib/positions';
 
 interface PositionCardStateProps {
   position: Position;

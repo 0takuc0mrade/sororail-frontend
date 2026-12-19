@@ -1,4 +1,4 @@
-import { fromStroops } from "@sororail/sdk";
+import { fromStroops } from '@sororail/sdk';
 
 /**
  * The one place amounts and dates are formatted (#410), so a page never mixes a
@@ -12,19 +12,19 @@ import { fromStroops } from "@sororail/sdk";
  * same page can never disagree about which zone they are in.
  */
 
-export const DEFAULT_LOCALE = "en-US";
+export const DEFAULT_LOCALE = 'en-US';
 
 export function getLocale(): string {
-  return typeof navigator !== "undefined" && navigator.language
+  return typeof navigator !== 'undefined' && navigator.language
     ? navigator.language
     : DEFAULT_LOCALE;
 }
 
 export function getTimeZone(): string {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   } catch {
-    return "UTC";
+    return 'UTC';
   }
 }
 
@@ -35,9 +35,8 @@ export interface FormatOptions {
 
 function decimalSeparator(locale: string): string {
   return (
-    new Intl.NumberFormat(locale)
-      .formatToParts(1.1)
-      .find((part) => part.type === "decimal")?.value ?? "."
+    new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal')
+      ?.value ?? '.'
   );
 }
 
@@ -49,14 +48,12 @@ function decimalSeparator(locale: string): string {
 export function formatTokenAmount(
   amount: bigint,
   decimals = 7,
-  locale: string = getLocale(),
+  locale: string = getLocale()
 ): string {
   const plain = fromStroops(amount, decimals);
-  const negative = plain.startsWith("-");
-  const [whole = "0", fraction] = (negative ? plain.slice(1) : plain).split(".");
-  const grouped = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(
-    BigInt(whole),
-  );
+  const negative = plain.startsWith('-');
+  const [whole = '0', fraction] = (negative ? plain.slice(1) : plain).split('.');
+  const grouped = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(BigInt(whole));
   const body = fraction ? `${grouped}${decimalSeparator(locale)}${fraction}` : grouped;
   return negative ? `-${body}` : body;
 }
@@ -66,9 +63,9 @@ const toDate = (seconds: bigint): Date => new Date(Number(seconds) * 1000);
 /** A ledger timestamp (seconds) as a calendar date, e.g. "12 Mar 2026". */
 export function formatDate(seconds: bigint, options: FormatOptions = {}): string {
   return new Intl.DateTimeFormat(options.locale ?? getLocale(), {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
     timeZone: options.timeZone ?? getTimeZone(),
   }).format(toDate(seconds));
 }
@@ -76,8 +73,8 @@ export function formatDate(seconds: bigint, options: FormatOptions = {}): string
 /** A ledger timestamp (seconds) as a date and time. */
 export function formatDateTime(seconds: bigint, options: FormatOptions = {}): string {
   return new Intl.DateTimeFormat(options.locale ?? getLocale(), {
-    dateStyle: "medium",
-    timeStyle: "short",
+    dateStyle: 'medium',
+    timeStyle: 'short',
     timeZone: options.timeZone ?? getTimeZone(),
   }).format(toDate(seconds));
 }

@@ -1,6 +1,6 @@
-import { ValidationError } from "../errors/index.js";
-import type { Stream } from "../types/index.js";
-import { requirePositive } from "../utils/amounts.js";
+import { ValidationError } from '../errors/index.js';
+import type { Stream } from '../types/index.js';
+import { requirePositive } from '../utils/amounts.js';
 import {
   addr,
   asBigInt,
@@ -13,29 +13,27 @@ import {
   i128,
   optionI128,
   u64,
-} from "../utils/scval.js";
-import { BaseClient, type PreparedCall } from "./base.js";
+} from '../utils/scval.js';
+import { BaseClient, type PreparedCall } from './base.js';
 
 function parseStream(value: unknown): Stream {
-  const raw = asRecord(value, "Stream");
+  const raw = asRecord(value, 'Stream');
   return {
-    sender: asString(raw["sender"], "sender"),
-    recipient: asString(raw["recipient"], "recipient"),
-    token: asString(raw["token"], "token"),
-    ratePerSecond: asBigInt(raw["rate_per_second"], "rate_per_second"),
-    start: asBigInt(raw["start"], "start"),
-    stop: asBigInt(raw["stop"], "stop"),
-    cancellable: asBoolean(raw["cancellable"], "cancellable"),
-    deposited: asBigInt(raw["deposited"], "deposited"),
-    withdrawn: asBigInt(raw["withdrawn"], "withdrawn"),
-    refunded: asBigInt(raw["refunded"], "refunded"),
-    cancelledAt: asOptional(raw["cancelled_at"], (v) =>
-      asBigInt(v, "cancelled_at"),
-    ),
+    sender: asString(raw['sender'], 'sender'),
+    recipient: asString(raw['recipient'], 'recipient'),
+    token: asString(raw['token'], 'token'),
+    ratePerSecond: asBigInt(raw['rate_per_second'], 'rate_per_second'),
+    start: asBigInt(raw['start'], 'start'),
+    stop: asBigInt(raw['stop'], 'stop'),
+    cancellable: asBoolean(raw['cancellable'], 'cancellable'),
+    deposited: asBigInt(raw['deposited'], 'deposited'),
+    withdrawn: asBigInt(raw['withdrawn'], 'withdrawn'),
+    refunded: asBigInt(raw['refunded'], 'refunded'),
+    cancelledAt: asOptional(raw['cancelled_at'], (v) => asBigInt(v, 'cancelled_at')),
   };
 }
 
-const parseAmount = (value: unknown): bigint => asBigInt(value, "amount");
+const parseAmount = (value: unknown): bigint => asBigInt(value, 'amount');
 
 /**
  * Stream: continuous per-second transfer from sender to recipient.
@@ -61,12 +59,12 @@ export class StreamClient extends BaseClient {
     stop: bigint;
     cancellable: boolean;
   }): Promise<PreparedCall<void>> {
-    requirePositive(args.ratePerSecond, "rate");
+    requirePositive(args.ratePerSecond, 'rate');
     if (args.stop <= args.start) {
-      throw new ValidationError("The stream must stop after it starts.");
+      throw new ValidationError('The stream must stop after it starts.');
     }
     return this.prepare(
-      "create",
+      'create',
       [
         addr(args.sender),
         addr(args.recipient),
@@ -76,7 +74,7 @@ export class StreamClient extends BaseClient {
         u64(args.stop),
         bool(args.cancellable),
       ],
-      asVoid,
+      asVoid
     );
   }
 
@@ -87,9 +85,9 @@ export class StreamClient extends BaseClient {
    */
   withdraw(amount?: bigint | null): Promise<PreparedCall<bigint>> {
     if (amount !== undefined && amount !== null) {
-      requirePositive(amount, "withdrawal amount");
+      requirePositive(amount, 'withdrawal amount');
     }
-    return this.prepare("withdraw", [optionI128(amount ?? null)], parseAmount);
+    return this.prepare('withdraw', [optionI128(amount ?? null)], parseAmount);
   }
 
   /**
@@ -99,17 +97,14 @@ export class StreamClient extends BaseClient {
    * Omit `amount` to withdraw everything currently available. `destination`
    * may be the recipient itself; it may not be the stream contract.
    */
-  withdrawTo(
-    destination: string,
-    amount?: bigint | null,
-  ): Promise<PreparedCall<bigint>> {
+  withdrawTo(destination: string, amount?: bigint | null): Promise<PreparedCall<bigint>> {
     if (amount !== undefined && amount !== null) {
-      requirePositive(amount, "withdrawal amount");
+      requirePositive(amount, 'withdrawal amount');
     }
     return this.prepare(
-      "withdraw_to",
+      'withdraw_to',
       [addr(destination), optionI128(amount ?? null)],
-      parseAmount,
+      parseAmount
     );
   }
 
@@ -118,7 +113,7 @@ export class StreamClient extends BaseClient {
    * the rest to the sender. Sender only, and only if created cancellable.
    */
   cancel(): Promise<PreparedCall<void>> {
-    return this.prepare("cancel", [], asVoid);
+    return this.prepare('cancel', [], asVoid);
   }
 
   /**
@@ -129,8 +124,8 @@ export class StreamClient extends BaseClient {
    * the remainder.
    */
   topUp(amount: bigint): Promise<PreparedCall<void>> {
-    requirePositive(amount, "top-up amount");
-    return this.prepare("top_up", [i128(amount)], asVoid);
+    requirePositive(amount, 'top-up amount');
+    return this.prepare('top_up', [i128(amount)], asVoid);
   }
 
   /**
@@ -142,13 +137,13 @@ export class StreamClient extends BaseClient {
    * as with `topUp`.
    */
   topUpFrom(funder: string, amount: bigint): Promise<PreparedCall<void>> {
-    requirePositive(amount, "top-up amount");
-    return this.prepare("top_up_from", [addr(funder), i128(amount)], asVoid);
+    requirePositive(amount, 'top-up amount');
+    return this.prepare('top_up_from', [addr(funder), i128(amount)], asVoid);
   }
 
   /** Extends `stop`, pulling the additional funds the longer span requires. */
   extend(newStop: bigint): Promise<PreparedCall<void>> {
-    return this.prepare("extend", [u64(newStop)], asVoid);
+    return this.prepare('extend', [u64(newStop)], asVoid);
   }
 
   /**
@@ -156,12 +151,12 @@ export class StreamClient extends BaseClient {
    * sender; zero for anyone else.
    */
   balanceOf(who: string): Promise<bigint> {
-    return this.read("balance_of", [addr(who)], parseAmount);
+    return this.read('balance_of', [addr(who)], parseAmount);
   }
 
   /** What the contract still holds for this stream. */
   remaining(): Promise<bigint> {
-    return this.read("remaining", [], parseAmount);
+    return this.read('remaining', [], parseAmount);
   }
 
   /**
@@ -177,12 +172,12 @@ export class StreamClient extends BaseClient {
     stop: bigint;
     cancellable: boolean;
   }): Promise<bigint> {
-    requirePositive(args.ratePerSecond, "rate");
+    requirePositive(args.ratePerSecond, 'rate');
     if (args.stop <= args.start) {
-      throw new ValidationError("The stream must stop after it starts.");
+      throw new ValidationError('The stream must stop after it starts.');
     }
     return this.read(
-      "preview_create",
+      'preview_create',
       [
         addr(args.sender),
         addr(args.recipient),
@@ -192,13 +187,13 @@ export class StreamClient extends BaseClient {
         u64(args.stop),
         bool(args.cancellable),
       ],
-      parseAmount,
+      parseAmount
     );
   }
 
   /** Whether accrual has reached `stop` as of the ledger time. */
   hasEnded(): Promise<boolean> {
-    return this.read("has_ended", [], (value) => asBoolean(value, "has_ended"));
+    return this.read('has_ended', [], (value) => asBoolean(value, 'has_ended'));
   }
 
   /**
@@ -208,18 +203,15 @@ export class StreamClient extends BaseClient {
    *
    * Pass `currentRecipient` when known to reject a no-op transfer locally.
    */
-  transferRecipient(
-    newRecipient: string,
-    currentRecipient?: string,
-  ): Promise<PreparedCall<void>> {
+  transferRecipient(newRecipient: string, currentRecipient?: string): Promise<PreparedCall<void>> {
     if (currentRecipient !== undefined && currentRecipient === newRecipient) {
-      throw new ValidationError("The new recipient must differ from the current one.");
+      throw new ValidationError('The new recipient must differ from the current one.');
     }
-    return this.prepare("transfer_recipient", [addr(newRecipient)], asVoid);
+    return this.prepare('transfer_recipient', [addr(newRecipient)], asVoid);
   }
 
   /** The full stream record. */
   get(): Promise<Stream> {
-    return this.read("get", [], parseStream);
+    return this.read('get', [], parseStream);
   }
 }

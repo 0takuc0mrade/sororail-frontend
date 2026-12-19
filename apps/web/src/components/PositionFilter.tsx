@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
-import { POSITION_FILTER_PARAM } from "@/lib/position-filter";
+import { POSITION_FILTER_PARAM } from '@/lib/position-filter';
 
 /**
  * The position list filter, kept in the URL (`?q=`) so a filtered list can be
@@ -10,10 +10,10 @@ import { POSITION_FILTER_PARAM } from "@/lib/position-filter";
  * first client render agree.
  */
 export function usePositionFilter(): [string, (value: string) => void] {
-  const [query, setQueryState] = useState("");
+  const [query, setQueryState] = useState('');
 
   useEffect(() => {
-    setQueryState(new URLSearchParams(window.location.search).get(POSITION_FILTER_PARAM) ?? "");
+    setQueryState(new URLSearchParams(window.location.search).get(POSITION_FILTER_PARAM) ?? '');
   }, []);
 
   const setQuery = useCallback((value: string) => {
@@ -21,7 +21,7 @@ export function usePositionFilter(): [string, (value: string) => void] {
     const url = new URL(window.location.href);
     if (value.trim()) url.searchParams.set(POSITION_FILTER_PARAM, value);
     else url.searchParams.delete(POSITION_FILTER_PARAM);
-    window.history.replaceState(window.history.state, "", url);
+    window.history.replaceState(window.history.state, '', url);
   }, []);
 
   return [query, setQuery];
@@ -62,7 +62,7 @@ export function PositionFilter({
           spellCheck={false}
         />
         {query ? (
-          <button type="button" className="button--quiet" onClick={() => onChange("")}>
+          <button type="button" className="button--quiet" onClick={() => onChange('')}>
             Clear
           </button>
         ) : null}

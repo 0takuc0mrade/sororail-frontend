@@ -1,22 +1,22 @@
-"use client";
+'use client';
 
-import { useCallback, useState } from "react";
+import { useCallback, useState } from 'react';
 
 import {
   POSITION_STATUSES,
   STATUS_LABEL,
   countByStatus,
   type PositionStatus,
-} from "@/lib/position-status";
+} from '@/lib/position-status';
 
-const STATUS_PARAM = "status";
+const STATUS_PARAM = 'status';
 
 /** Segmented control with a count per status (#428). Defaults to Active in `useStatusFilter`. */
 export function StatusFilter({
   value,
   onChange,
   statuses,
-  label = "Filter by status",
+  label = 'Filter by status',
 }: {
   value: PositionStatus;
   onChange: (next: PositionStatus) => void;
@@ -30,7 +30,7 @@ export function StatusFilter({
         <button
           key={status}
           type="button"
-          className={status === value ? "button--primary" : undefined}
+          className={status === value ? 'button--primary' : undefined}
           aria-pressed={status === value}
           onClick={() => onChange(status)}
         >
@@ -42,9 +42,9 @@ export function StatusFilter({
 }
 
 /** Filter state for a list page plus the callback cards use to report their status once loaded. */
-export function useStatusFilter(initial: PositionStatus = "active") {
+export function useStatusFilter(initial: PositionStatus = 'active') {
   const [filter, setFilterState] = useState<PositionStatus>(() => {
-    if (typeof window === "undefined") return initial;
+    if (typeof window === 'undefined') return initial;
     const param = new URLSearchParams(window.location.search).get(STATUS_PARAM);
     return param && (POSITION_STATUSES as readonly string[]).includes(param)
       ? (param as PositionStatus)
@@ -62,9 +62,9 @@ export function useStatusFilter(initial: PositionStatus = "active") {
       } else {
         url.searchParams.set(STATUS_PARAM, next);
       }
-      window.history.replaceState(window.history.state, "", url);
+      window.history.replaceState(window.history.state, '', url);
     },
-    [initial],
+    [initial]
   );
 
   const report = useCallback((contractId: string, status: PositionStatus) => {
